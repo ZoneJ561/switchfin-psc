@@ -21,8 +21,3 @@ jobs:
         run: bash scripts/build-psc.sh probe
       - name: Package PSC diagnostic
         run: bash scripts/package-psc-probe.sh
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Switchfin-PSC-Probe
-          path: build_psc_probe/Switchfin-PSC-Probe.zip
-          if-no-files-found: error
