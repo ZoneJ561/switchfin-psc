@@ -21,5 +21,9 @@ jobs:
         run: |
           /opt/psc/bin/armv8-sony-linux-gnueabihf-g++ --version | head -1
           find /opt/psc/sysroot/usr -iname '*mpv*' -o -iname '*avformat*' -o -iname '*curl*' | head -30
+      - name: Install Meson for media libraries
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends meson
       - name: Configure and build PSC client
         run: bash scripts/build-psc.sh client
