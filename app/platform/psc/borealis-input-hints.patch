@@ -1,0 +1,70 @@
+diff --git a/library/include/borealis/views/hint.hpp b/library/include/borealis/views/hint.hpp
+index 101fc461..fc284f3a 100644
+--- a/library/include/borealis/views/hint.hpp
++++ b/library/include/borealis/views/hint.hpp
+@@ -35,6 +35,7 @@ class Hint : public Box
+     std::shared_ptr<Action> action;
+ 
+     BRLS_BIND(Label, icon, "icon");
++    BRLS_BIND(Image, iconImage, "iconImage");
+     BRLS_BIND(Label, hint, "hint");
+ };
+ 
+diff --git a/library/lib/platforms/sdl/sdl_input.cpp b/library/lib/platforms/sdl/sdl_input.cpp
+index 3328c17c..099cf8ec 100644
+--- a/library/lib/platforms/sdl/sdl_input.cpp
++++ b/library/lib/platforms/sdl/sdl_input.cpp
+@@ -300,8 +300,13 @@ static const SDL_Scancode brlsToSdlKeyboardScancode(BrlsKeyboardScancode scancod
+ // LT and RT do not exist here because they are axes
+ static const size_t SDL_BUTTONS_MAPPING[SDL_GAMEPAD_BUTTON_MAX] = {
+     BUTTON_A, // SDL_CONTROLLER_BUTTON_A
++#ifdef __PSC__
++    BUTTON_X, // PSC Circle: secondary action
++    BUTTON_B, // PSC Square: Back
++#else
+     BUTTON_B, // SDL_CONTROLLER_BUTTON_B
+     BUTTON_X, // SDL_CONTROLLER_BUTTON_X
++#endif
+     BUTTON_Y, // SDL_CONTROLLER_BUTTON_Y
+     BUTTON_BACK, // SDL_CONTROLLER_BUTTON_BACK
+     BUTTON_GUIDE, // SDL_CONTROLLER_BUTTON_GUIDE
+diff --git a/library/lib/views/hint.cpp b/library/lib/views/hint.cpp
+index 2a6ae1d9..489af5bd 100644
+--- a/library/lib/views/hint.cpp
++++ b/library/lib/views/hint.cpp
+@@ -43,6 +43,12 @@ const std::string hintXML = R"xml(
+                 height="auto"
+                 fontSize="25.5"/>
+ 
++            <brls:Image
++                id="iconImage"
++                width="26"
++                height="26"
++                visibility="gone"/>
++
+             <brls:Label
+                 id="hint"
+                 width="auto"
+@@ -61,6 +67,15 @@ Hint::Hint(std::shared_ptr<Action> action, bool allowAButtonTouch)
+     this->setFocusable(false);
+ 
+     icon->setText(getKeyIcon(static_cast<ControllerButton>(action->getButton())));
++#ifdef __PSC__
++    if (action->getButton() == BUTTON_A || action->getButton() == BUTTON_B)
++    {
++        iconImage->setImageFromRes(action->getButton() == BUTTON_A
++            ? "icon/psc-button-x.png" : "icon/psc-button-square.png");
++        icon->setVisibility(Visibility::GONE);
++        iconImage->setVisibility(Visibility::VISIBLE);
++    }
++#endif
+     hint->setText(action->getHintText());
+ 
+     if ((action->getButton() != BUTTON_A || allowAButtonTouch) && action->isAvailable() && !Application::isInputBlocks())
+@@ -243,4 +258,4 @@ View* Hints::create()
+     return new Hints();
+ }
+ 
+-} // namespace brls
+\ No newline at end of file
++} // namespace brls

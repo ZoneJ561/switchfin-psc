@@ -549,9 +549,9 @@ bool PlayerView::toggleQuality() {
 #ifdef __PSC__
     std::vector<std::string> options = {
         "1080p high (8 Mbps)", "1080p (6 Mbps)",
-        "720p high (4 Mbps)", "720p (2.5 Mbps)",
+        "720p high (5 Mbps)", "720p (4 Mbps)", "720p (2.5 Mbps)",
         "480p (1.5 Mbps)", "360p (750 Kbps)"};
-    std::vector<int64_t> values = {8000000, 6000000, 4000000, 2500000, 1500000, 750000};
+    std::vector<int64_t> values = {8000000, 6000000, 5000000, 4000000, 2500000, 1500000, 750000};
 #else
     static std::set<std::string> codecs = {"hevc", "av1", "vp9"};
     std::vector<std::string> options = {"main/player/auto"_i18n};

@@ -448,6 +448,9 @@ bool AppConfig::init() {
             // 所以这里需要读取 isSwapInputKeys 的值，而不是直接设置为 true
             brls::Application::setSwapInputKeys(!brls::Application::isSwapInputKeys());
         }
+#ifdef __PSC__
+        brls::Application::setSwapInputKeys(false);
+#endif
 
         {
             int fontSize = 0;
@@ -487,7 +490,7 @@ bool AppConfig::init() {
 #endif
 
         // 初始化纹理缓存数量
-#if defined(__PSV__) || defined(__PS4__)
+#if defined(__PSV__) || defined(__PS4__) || defined(__PSC__)
         brls::TextureCache::instance().cache.setCapacity(1);
 #elif defined(__PSC__)
         brls::TextureCache::instance().cache.setCapacity(getItem(TEXTURE_CACHE_NUM, 32));

@@ -293,6 +293,8 @@ void MPVCore::init() {
 #elif defined(__PSV__)
     mpv_set_option_string(mpv, "vd-lavc-threads", "4");
     mpv_set_option_string(mpv, "fbo-format", "rgba8");
+#elif defined(__PSC__)
+    mpv_set_option_string(mpv, "vd-lavc-threads", "4");
 #elif defined(ANDROID)
     mpv_set_option_string(mpv, "gpu-context", "android");
     mpv_set_option_string(mpv, "opengl-es", "yes");
@@ -806,6 +808,13 @@ void MPVCore::eventMainLoop() {
                 this->playback_time = *(double *)prop->data;
                 if (video_progress != (int64_t)playback_time) {
                     video_progress = (int64_t)playback_time;
+#ifdef __PSC__
+                    if (video_progress > 0 && video_progress % 10 == 0) {
+                        brls::Logger::info("PSC playback health: time={}s, vo-drops={}, decoder-drops={}, cache={:.1f}s",
+                            video_progress, getInt("vo-drop-frame-count"), getInt("decoder-frame-drop-count"),
+                            getDouble("demuxer-cache-duration"));
+                    }
+#endif
                     mpvCoreEvent.fire(MpvEventEnum::UPDATE_PROGRESS);
                 }
                 break;
