@@ -24,6 +24,50 @@ extern std::unique_ptr<brls::D3D11Context> D3D11_CONTEXT;
 #else
 #ifdef __SDL2__
 #include <SDL2/SDL.h>
+#ifdef __PSC__
+struct PscAudioSpec {
+    int rate = 0;
+    int samples = 0;
+};
+
+static void psc_audio_silence(void*, Uint8* stream, int length) {
+    SDL_memset(stream, 0, length);
+}
+
+static PscAudioSpec probe_psc_audio() {
+    if (SDL_WasInit(SDL_INIT_AUDIO)) {
+        brls::Logger::warning("PSC audio probe: SDL audio already initialized");
+        return {};
+    }
+    if (SDL_InitSubSystem(SDL_INIT_AUDIO) < 0) {
+        brls::Logger::error("PSC audio probe: SDL init failed: {}", SDL_GetError());
+        return {};
+    }
+    PscAudioSpec result;
+    for (int rate : {48000, 44100}) {
+        for (int samples : {2048, 4096, 1024}) {
+            SDL_AudioSpec wanted{};
+            wanted.freq = rate;
+            wanted.format = AUDIO_S16SYS;
+            wanted.channels = 2;
+            wanted.samples = samples;
+            wanted.callback = psc_audio_silence;
+            SDL_AudioSpec obtained{};
+            if (SDL_OpenAudio(&wanted, &obtained) == 0) {
+                brls::Logger::info("PSC audio probe: opened {} Hz, {} channels, format {}, {} samples",
+                    obtained.freq, obtained.channels, obtained.format, obtained.samples);
+                result = {obtained.freq, obtained.samples};
+                SDL_CloseAudio();
+                break;
+            }
+            brls::Logger::warning("PSC audio probe: {} Hz / {} samples: {}", rate, samples, SDL_GetError());
+        }
+        if (result.rate) break;
+    }
+    SDL_QuitSubSystem(SDL_INIT_AUDIO);
+    return result;
+}
+#endif
 #else
 #define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
@@ -189,6 +233,13 @@ void MPVCore::init() {
     // AutoBleem provides SDL2 with an ALSA backend. The PSC mpv build has
     // SDL2 audio enabled and no standalone ALSA output module.
     mpv_set_option_string(mpv, "ao", "sdl");
+    auto audioSpec = probe_psc_audio();
+    if (audioSpec.rate) {
+        mpv_set_option_string(mpv, "audio-samplerate", std::to_string(audioSpec.rate).c_str());
+        mpv_set_option_string(mpv, "audio-format", "s16");
+        mpv_set_option_string(mpv, "sdl-buflen",
+            fmt::format("{:.6f}", static_cast<double>(audioSpec.samples) / audioSpec.rate).c_str());
+    }
 #endif
 
     if (MPVCore::LOW_QUALITY) {

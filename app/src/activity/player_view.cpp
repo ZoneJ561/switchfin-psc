@@ -177,10 +177,9 @@ bool PlayerView::playIndex(int index) {
 
 void PlayerView::playMedia(const uint64_t seekTicks) {
 #if defined(__PSC__)
-    int maxAllowedHeight = 480;
-    if (MPVCore::VIDEO_QUALITY == 0) maxAllowedHeight = 2160;
-    else if (MPVCore::VIDEO_QUALITY <= 750000) maxAllowedHeight = 360;
-    else if (MPVCore::VIDEO_QUALITY > 1500000) maxAllowedHeight = 720;
+    int maxAllowedHeight = 720;
+    if (MPVCore::VIDEO_QUALITY <= 750000) maxAllowedHeight = 360;
+    else if (MPVCore::VIDEO_QUALITY <= 1500000) maxAllowedHeight = 480;
 #elif defined(__PS4__)
     int maxAllowedHeight = 1080;
 #else
@@ -541,9 +540,9 @@ void PlayerView::requestDanmaku() {
 bool PlayerView::toggleQuality() {
 #ifdef __PSC__
     std::vector<std::string> options = {
-        "Original (experimental)", "720p high (4 Mbps)", "720p (2.5 Mbps)",
+        "720p high (4 Mbps)", "720p (2.5 Mbps)",
         "480p (1.5 Mbps)", "360p (750 Kbps)"};
-    std::vector<int64_t> values = {0, 4000000, 2500000, 1500000, 750000};
+    std::vector<int64_t> values = {4000000, 2500000, 1500000, 750000};
 #else
     static std::set<std::string> codecs = {"hevc", "av1", "vp9"};
     std::vector<std::string> options = {"main/player/auto"_i18n};

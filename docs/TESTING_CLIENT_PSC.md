@@ -6,7 +6,7 @@ Test in this order:
 
 1. Launch the app and check that the interface appears and the controller can navigate it. Hold Start and Select to return to AutoBleem if necessary.
 2. Add a Jellyfin server and confirm login and library browsing.
-3. Play a short H.264/AAC video, then test pause, seek, and audio. Try a subtitle track.
+3. Play a short video at 480p and check audio. Try 720p on the same title, then pause and seek. Try a subtitle track.
 4. Play a longer video and note any stutter, overheating, or exit to the launcher.
 
 If the app fails or playback misbehaves, reconnect the USB drive to the PC and share `System/Logs/AB_err.txt`, along with what you did just before the problem. Do not publish this build until console testing is complete.
