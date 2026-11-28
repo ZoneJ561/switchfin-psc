@@ -5,7 +5,7 @@
 | Upstream source and Borealis/lunasvg submodules | Cloned |
 | AutoBleem toolchain and App format | Audited from `autobleem-build` and `autobleem-main` |
 | PSC diagnostic CMake target | Cross compiled successfully in AutoBleem build image; ARM ELF check passed in [Actions run 46116489997](https://github.com/ZoneJ561/switchfin-psc/actions/runs/46116489997) |
-| SDL/GLES/controller on hardware | Untested |
+| SDL/GLES/controller on hardware | Probe launched; AutoBleem log reports PowerVR Rogue GE8300, OpenGL ES 3.2 and an opened virtual controller. Display and individual button behavior still need tester confirmation. |
 | Switchfin UI and text input | Not ported |
 | MPV/FFmpeg and Jellyfin playback | Not ported |
 | Installable Switchfin ZIP | Not available |
