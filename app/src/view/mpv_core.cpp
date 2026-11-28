@@ -13,8 +13,12 @@ static inline void check_error(int status) {
 }
 
 #ifdef __PSC__
+#include "../../platform/psc/swap_profile.hpp"
 static brls::VoidEvent::Subscription pscPresentSubscription;
 static bool pscPresentPending = false;
+static uint64_t pscRenderCount = 0;
+static uint64_t pscRenderTotalUs = 0;
+static uint64_t pscRenderMaxUs = 0;
 
 static void redact_psc_log(std::string& value) {
     for (const std::string key : {"ApiKey=", "api_key=", "X-Emby-Token="}) {
@@ -676,7 +680,16 @@ void MPVCore::draw(brls::Rect area, float alpha) {
         videoContext->queueFlush();
 #endif
         // 绘制视频
+#ifdef __PSC__
+        const auto renderStart = brls::getCPUTimeUsec();
+#endif
         mpv_render_context_render(this->mpv_context, mpv_params);
+#ifdef __PSC__
+        const auto renderUs = static_cast<uint64_t>(brls::getCPUTimeUsec() - renderStart);
+        ++pscRenderCount;
+        pscRenderTotalUs += renderUs;
+        pscRenderMaxUs = std::max(pscRenderMaxUs, renderUs);
+#endif
 #ifdef BOREALIS_USE_D3D11
         tex->Release();
         D3D11_CONTEXT->beginFrame();
@@ -830,9 +843,15 @@ void MPVCore::eventMainLoop() {
                     video_progress = (int64_t)playback_time;
 #ifdef __PSC__
                     if (video_progress > 0 && video_progress % 10 == 0) {
-                        brls::Logger::info("PSC playback health: time={}s, ui-fps={}, vo-drops={}, decoder-drops={}, cache={:.1f}s",
+                        const auto swap = pscTakeSwapProfile();
+                        brls::Logger::info("PSC playback health: time={}s, ui-fps={}, vo-drops={}, decoder-drops={}, cache={:.1f}s, render={:.2f}/{:.2f}ms, swap={:.2f}/{:.2f}ms",
                             video_progress, brls::Application::getFPS(), getInt("vo-drop-frame-count"), getInt("decoder-frame-drop-count"),
-                            getDouble("demuxer-cache-duration"));
+                            getDouble("demuxer-cache-duration"),
+                            pscRenderCount ? pscRenderTotalUs / (1000.0 * pscRenderCount) : 0.0,
+                            pscRenderMaxUs / 1000.0,
+                            swap.count ? swap.totalUs / (1000.0 * swap.count) : 0.0,
+                            swap.maxUs / 1000.0);
+                        pscRenderCount = pscRenderTotalUs = pscRenderMaxUs = 0;
                     }
 #endif
                     mpvCoreEvent.fire(MpvEventEnum::UPDATE_PROGRESS);
