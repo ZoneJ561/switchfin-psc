@@ -157,6 +157,10 @@ void MPVCore::init() {
     if (!mpv) {
         brls::fatal("Error Create mpv Handle");
     }
+#ifdef __PSC__
+    // Forward playback warnings to AutoBleem's AB_out.txt for console tests.
+    mpv_request_log_messages(mpv, "warn");
+#endif
 
     auto &conf = AppConfig::instance();
     std::string confDir = conf.configDir();
@@ -176,10 +180,15 @@ void MPVCore::init() {
     mpv_set_option_string(mpv, "reset-on-next-file", "speed,pause");
     mpv_set_option_string(mpv, "subs-fallback", SUBS_FALLBACK ? "yes" : "no");
     mpv_set_option_string(mpv, "vo", MPVCore::VO.c_str());
-#if defined(__PS4__) || defined(__PSV__) || defined(TRIMUI)
+#if defined(__PS4__) || defined(__PSV__) || defined(TRIMUI) || defined(__PSC__)
     mpv_set_option_string(mpv, "audio-channels", "stereo");
 #else
     mpv_set_option_string(mpv, "audio-channels", MPVCore::AUDIO_CHANNELS.c_str());
+#endif
+#ifdef __PSC__
+    // AutoBleem provides SDL2 with an ALSA backend. The PSC mpv build has
+    // SDL2 audio enabled and no standalone ALSA output module.
+    mpv_set_option_string(mpv, "ao", "sdl");
 #endif
 
     if (MPVCore::LOW_QUALITY) {

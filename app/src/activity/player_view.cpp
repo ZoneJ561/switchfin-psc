@@ -364,6 +364,15 @@ void PlayerView::playMedia(const uint64_t seekTicks) {
 
             for (auto& item : r.MediaSources) {
                 std::stringstream ssextra;
+#ifdef __PSC__
+                brls::Logger::info("PSC source: direct={} transcode={} bitrate={} has-transcode-url={}",
+                    item.SupportsDirectPlay, item.SupportsTranscoding, item.Bitrate, !item.TranscodingUrl.empty());
+                for (const auto& mediaStream : item.MediaStreams) {
+                    if (mediaStream.Type == "Video" || mediaStream.Type == "Audio")
+                        brls::Logger::info("PSC stream: type={} codec={} height={} channels={}",
+                            mediaStream.Type, mediaStream.Codec, mediaStream.Height, mediaStream.Channels);
+                }
+#endif
 #ifdef _DEBUG
                 for (auto& s : item.MediaStreams) {
                     brls::Logger::info("Track {} type {} => {}", s.Index, s.Type, s.DisplayTitle);
@@ -381,7 +390,22 @@ void PlayerView::playMedia(const uint64_t seekTicks) {
 
                 if (HTTP::PROXY_STATUS) ssextra << ",http-proxy=\"" << HTTP::PROXY << "\"";
 
+#ifdef __PSC__
+                // Prefer a server-side H.264/AAC rendition at the requested
+                // bitrate. Direct play can otherwise fetch the original file
+                // even when the user selected 480p.
+                if (!MPVCore::FORCE_DIRECTPLAY && item.SupportsTranscoding && !item.TranscodingUrl.empty()) {
+                    brls::Logger::info("PSC playback: server transcode, requested {} bps", MPVCore::VIDEO_QUALITY);
+                    this->playMethod = jellyfin::methodTranscode;
+                    mpv.setUrl(svr + item.TranscodingUrl, ssextra.str());
+                    this->stream = std::move(item);
+                    return;
+                }
+#endif
                 if (item.SupportsDirectPlay || MPVCore::FORCE_DIRECTPLAY) {
+#ifdef __PSC__
+                    brls::Logger::warning("PSC playback: falling back to direct play, source {} bps", item.Bitrate);
+#endif
                     std::string url = fmt::format(fmt::runtime(jellyfin::apiStream), this->itemId,
                         HTTP::encode_form({
                             {"static", "true"},
