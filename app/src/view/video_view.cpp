@@ -457,6 +457,7 @@ void VideoView::draw(NVGcontext* vg, float x, float y, float w, float h, brls::S
     // draw video
     mpv.draw(this->getFrame(), this->getAlpha());
 
+#ifndef __PSC__
     if (MPVCore::BOTTOM_BAR) {
         NVGcontext* vg = brls::Application::getNVGContext();
         bottomBarColor.a = alpha;
@@ -467,6 +468,7 @@ void VideoView::draw(NVGcontext* vg, float x, float y, float w, float h, brls::S
         nvgRect(vg, x, y + h - 2, w * progress, 2);
         nvgFill(vg);
     }
+#endif
 
     if (enableDanmaku) DanmakuCore::instance().draw(vg, x, y, w, h, alpha);
 
