@@ -19,7 +19,7 @@ else ()
     set(CMAKE_C_FLAGS_INIT "${_psc_cpu} ${_psc_cinc}")
     # libstdc++ uses include_next for C headers, so its directories must
     # precede the PSC C sysroot directories in GCC's search order.
-    set(CMAKE_CXX_FLAGS_INIT "${_psc_cpu} ${_psc_cxxinc} ${_psc_cinc} -include ${CMAKE_CURRENT_LIST_DIR}/psc_glibc_compat.h")
+    set(CMAKE_CXX_FLAGS_INIT "${_psc_cpu} ${_psc_cxxinc} ${_psc_cinc} -fpermissive -include ${CMAKE_CURRENT_LIST_DIR}/psc_glibc_compat.h")
     set(CMAKE_EXE_LINKER_FLAGS_INIT "-B${CMAKE_SYSROOT}/usr/lib/arm-linux-gnueabihf/ -L${CMAKE_SYSROOT}/lib/arm-linux-gnueabihf -L${CMAKE_SYSROOT}/usr/lib/arm-linux-gnueabihf -static-libstdc++ -static-libgcc -Wl,--exclude-libs,ALL")
 endif ()
 set(CMAKE_FIND_ROOT_PATH "${CMAKE_SYSROOT}")
