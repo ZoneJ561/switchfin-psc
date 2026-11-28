@@ -70,7 +70,7 @@ fi
 
 # All media libraries use the original PSC sysroot. Debian's armhf packages
 # target a newer glibc and cannot be copied to the console.
-export PKG_CONFIG_LIBDIR="$prefix/lib/pkgconfig:$prefix/lib/arm-linux-gnueabihf/pkgconfig:/opt/psc/sysroot/usr/lib/pkgconfig:/opt/psc/sysroot/usr/share/pkgconfig"
+export PKG_CONFIG_LIBDIR="$prefix/lib/pkgconfig:$prefix/lib/arm-linux-gnueabihf/pkgconfig:/opt/psc/sdl2/lib/pkgconfig:/opt/psc/sysroot/usr/lib/arm-linux-gnueabihf/pkgconfig:/opt/psc/sysroot/usr/lib/pkgconfig:/opt/psc/sysroot/usr/share/pkgconfig"
 export PKG_CONFIG_SYSROOT_DIR=
 unset PKG_CONFIG_PATH
 cat > "$work/psc-meson.ini" <<EOF
@@ -82,7 +82,7 @@ strip = '/opt/psc/bin/$triplet-strip'
 pkgconfig = '/usr/bin/pkg-config'
 
 [properties]
-pkg_config_libdir = ['$prefix/lib/pkgconfig', '/opt/psc/sysroot/usr/lib/pkgconfig', '/opt/psc/sysroot/usr/share/pkgconfig']
+pkg_config_libdir = ['$prefix/lib/pkgconfig', '/opt/psc/sdl2/lib/pkgconfig', '/opt/psc/sysroot/usr/lib/arm-linux-gnueabihf/pkgconfig', '/opt/psc/sysroot/usr/lib/pkgconfig', '/opt/psc/sysroot/usr/share/pkgconfig']
 
 [built-in options]
 c_args = ['-march=armv8-a', '-mfpu=neon-fp-armv8', '-mfloat-abi=hard', '-I$prefix/include']
