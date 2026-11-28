@@ -1,19 +1,19 @@
-# Switchfin
+# Switchfin For PS Classic
 
-<img src="scripts/switchfin.svg" alt="icon" height="128" width="128" align="left">
+Switchfin for PlayStation Classic is a native Jellyfin client based on [Switchfin](https://github.com/dragonflylee/switchfin). It keeps the familiar Switchfin interface shown below and runs from a USB drive on the Sony PlayStation Classic.
 
-Switchfin is third-party PC player for Jellyfin that provides a native user interface to browse and play movies and series.
-<br>
+**This port is only for AutoBleem 2 on the PlayStation Classic.** It is not a package for Project Eris, the original AutoBleem release, or other Switchfin platforms.
 
-[![build](https://github.com/dragonflylee/switchfin/actions/workflows/build.yaml/badge.svg)](https://github.com/dragonflylee/switchfin/actions/workflows/build.yaml)
-[![NS](https://img.shields.io/badge/-Nintendo%20Switch-e4000f?style=flat&logo=Nintendo%20Switch)](https://hb-app.store/switch/Switchfin)
-[![PSVita](https://img.shields.io/badge/-PSVita-003791?style=flat&logo=PlayStation)](https://www.rinnegatamante.eu/vitadb/#/info/1258)
-[![PS4](https://img.shields.io/badge/-PS4-003791?style=flat&logo=PlayStation)](https://pkg-zone.com/details/SFIN00000)
-[![Flathub](https://img.shields.io/flathub/v/fun.dragonfly.switchfin)](https://flathub.org/apps/fun.dragonfly.switchfin)
-[![download](https://img.shields.io/github/downloads/dragonflylee/switchfin/total?label=Downloads)](https://github.com/dragonflylee/switchfin/releases/latest)
-[![nightly](https://img.shields.io/badge/nightly-build-green)](https://nightly.link/dragonflylee/switchfin/workflows/build.yaml/dev)
+The port is still in private console testing. The installable ZIP is kept local and is not published on GitHub.
 
-**This project is in its early stages so expect bugs.**
+## Tested on the console
+
+- AutoBleem 2 launch, controller navigation, Jellyfin login, and library browsing
+- H.264/AAC server transcoding with audio and selected subtitles
+- Smooth playback with good picture quality at the default 720p high (5 Mbps) setting
+- Optional 1080p (6 or 8 Mbps) software-decoded playback; some streams have had HLS timeouts
+
+See [port status](docs/PORT_STATUS.md) for the current evidence and remaining checks.
 
 ## Screenshots
 
@@ -46,182 +46,42 @@ Switchfin is third-party PC player for Jellyfin that provides a native user inte
   </tbody>
 </table>
 
-## Features
+## PlayStation Classic controls
 
-### Media Playback
-- Browse and play **movies, series, seasons, episodes, music albums, and playlists**
-- Live TV with channel guide and program recommendations
-- Direct play and server-side **transcoding**, with auto-detection
-- Full audio track, subtitle track, and chapter selection
-- Based on **MPV Player**
-  - Container formats: MKV, MOV, MP4, AVI
-  - Video codecs: H.264, H.265, VP8, VP9, AV1
-  - Audio codecs: Opus, FLAC, MP3, AAC, AC-3, E-AC-3, TrueHD, DTS, DTS-HD
-  - Subtitle codecs: SRT, VTT, SSA/ASS, DVDSUB
-  - Hardware-accelerated decoding; fallback to software decoding when needed
+The original PlayStation Classic controller works without a keyboard, mouse, or analog sticks. These mappings reflect the current build.
 
-### Remote File Browser
-- Browse and play media from external sources:
-  - **WebDAV** · **HTTP(S)** · **SFTP** · **FTP** · **local filesystem**
-- Manage multiple remote sources with add/edit/remove
+| Button | In menus | During video playback |
+| --- | --- | --- |
+| D-pad | Move focus | Navigate visible player controls |
+| Cross (X) | Confirm | Play or pause; activate focused control |
+| Circle | Back or cancel | Hide visible controls, then leave playback |
+| Square | Context action where available | Open player settings for quality, audio, and subtitles |
+| Triangle | Context action where available | Show or hide player controls |
+| L1 / R1 | Previous / next tab | Seek backward / forward |
+| Select | — | Show or hide the playback profile |
+| R2 + D-pad Up / Down | — | Adjust volume |
 
-### Additional Features
-- **Danmaku (弹幕)** — integration with [jellyfin-plugin-danmu](https://github.com/cxfksword/jellyfin-plugin-danmu)
-- **Download** — save media for offline viewing, with series batch download
-- **MirrorPlay** — remote playback control via WebSocket (browse on phone, play on big screen)
-- **Dashboard** — monitor server sessions, activities, and device status; restart and rescan libraries
-- **Search** — full-text search with suggestions across all media types
-- **14 languages** — English, 简体中文, 繁體中文, 日本語, 한국어, Deutsch, Français, Español, Português, Русский, Čeština, Türkçe, Українська, Tiếng Việt
-- External drive support on Nintendo Switch via [libusbhsfs](https://github.com/DarkMatterCore/libusbhsfs)
+The footer may show generic gamepad symbols in some screens; the button actions above are the PSC mapping. The PlayStation Classic controller has no analog sticks, so quality and subtitles are available through Square while playing.
 
-## Input Mapping (Playback)
+## Playback quality
 
-| Gamepad | Keyboard | Description |
-|---------|----------|-------------|
-| A       | Space    | Play / Pause |
-| B       | Esc      | Stop |
-| Y       | O        | Toggle OSD |
-| X       | F4       | Show Menu |
-| R / L   | [ / ]    | Seek forward / backward |
-| +       | F1       | Show video profile |
-| R stick | F2       | Toggle video quality |
-| L stick | F3       | Toggle playback speed |
+Playback defaults to **720p high at 5 Mbps**, using Jellyfin server transcoding for unsupported or demanding sources. The player also offers 360p (750 Kbps), 480p (1.5 Mbps), 720p (2.5 or 4 Mbps), and experimental 1080p (6 or 8 Mbps) choices. The actual output resolution depends on the source and Jellyfin server. The current PSC build uses software video decoding.
 
-Keyboard bindings can be customized in Settings.
+## Install on AutoBleem 2
 
-```json
-{
-  "setting": {
-    "key_last": "pgup",
-    "key_next": "pgdn",
-    "key_volume_up": "0",
-    "key_volume_down": "9",
-    "key_danmaku": "d",
-    "key_video_profile": "f1",
-    "key_video_quality": "f2",
-    "key_video_speed": "f3",
-    "key_setting": "f4",
-    "key_refresh": "f5",
-    "key_forward": "]",
-    "key_rewind": "[",
-    "key_video_osd": "o",
-    "key_video_pause": "space"
-  }
-}
+1. Use a PlayStation Classic USB drive already set up with **AutoBleem 2**.
+2. Extract the private `Switchfin-PSC-AutoBleem2.zip` at the USB drive root, producing `Apps/switchfin/`.
+3. Safely eject the drive, connect it to the console, and launch Switchfin from AutoBleem 2's Apps menu.
+
+The app runs from USB and stores its configuration there. See the [console test guide](docs/TESTING_CLIENT_PSC.md) for checks and log locations. There is no public ZIP download while console testing is in progress.
+
+## Build from source
+
+Clone this repository with its submodules and use the [official AutoBleem 2 build environment](https://github.com/autobleem2/autobleem-build). Inside that environment, run:
+
+```sh
+bash scripts/build-psc.sh client
+bash scripts/package-psc-client.sh
 ```
 
-## System Requirements
-
-| Platform | Requirement |
-|----------|-------------|
-| Windows  | Windows 7 or later with DirectX 11.1 support |
-| macOS    | Intel or Apple Silicon, macOS 10.15 or later |
-| Linux    | x86\_64 / arm64v8 with OpenGL 3.0+, Flatpak recommended |
-
-## FAQ
-
-**Q: Subtitles don't display on Nintendo Switch?**
-A: Place a `.ttf` font file at `/switch/Switchfin/subfont.ttf`.
-
-**Q: How do I play media from a WebDAV / SFTP / HTTP server?**
-A: Edit `config.json` and add entries under `remotes`:
-
-```json
-{
-  "remotes": [
-    {
-      "name": "local",
-      "url": "file:///switch"
-    },
-    {
-      "name": "xiaoya",
-      "passwd": "guest_Api789",
-      "url": "webdav://192.168.1.5:5678/dav",
-      "user": "guest"
-    },
-    {
-      "name": "rpi",
-      "url": "sftp://pi:raspberry@192.168.1.5/media"
-    },
-    {
-      "name": "rclone",
-      "url": "http://192.168.1.5:8000"
-    }
-  ]
-}
-```
-
-*Example: using [rclone](https://rclone.org/downloads/) to serve files over HTTP:*
-
-```bash
-rclone serve http --addr :8000 --read-only /media/downloads
-```
-
-**Q: The app won't open on macOS?**
-A: Run the following in Terminal to remove the quarantine attribute:
-
-```bash
-sudo xattr -rd com.apple.quarantine /Applications/Switchfin.app
-```
-
-## Development
-
-```shell
-git clone https://github.com/dragonflylee/switchfin.git --recurse-submodules --shallow-submodules
-```
-
-### Nintendo Switch
-
-Set up the [devkitPro environment](https://devkitpro.org/wiki/Getting_Started), then:
-
-```bash
-sudo dkp-pacman -S switch-dev switch-glfw switch-libwebp switch-curl switch-libmpv
-cmake -B build_switch -DPLATFORM_SWITCH=ON
-make -C build_switch Switchfin.nro -j$(nproc)
-# Debug with nxlink
-nxlink -a <YOUR_IP> -p Switchfin/Switchfin.nro -s Switchfin.nro --args -d -v
-```
-
-### Linux / macOS / Windows (Desktop)
-
-Ensure `mpv`, `libcurl`, `libwebp`, and their development headers are installed, then:
-
-```bash
-cmake -B build -DPLATFORM_DESKTOP=ON
-cmake --build build
-```
-
-### Windows (MinGW64)
-
-```bash
-pacman -S ${MINGW_PACKAGE_PREFIX}-cc ${MINGW_PACKAGE_PREFIX}-ninja ${MINGW_PACKAGE_PREFIX}-cmake
-cmake -B build_mingw -G Ninja -DPLATFORM_DESKTOP=ON
-cmake --build build_mingw
-```
-
-### Debug Mode
-
-```bash
-./Switchfin -d -v              # debug logs + overlay
-./Switchfin -v -o app.log      # also save logs to a file
-```
-
-These flags can be combined:
-
-- `-d` — print more detailed debug logs.
-- `-v` — show the on-screen debug overlay (FPS, memory, ...) and save MPV logs to `mpv_<timestamp>.log`.
-- `-t` — show MPV's own messages in the terminal.
-- `-o <file>` — write the app log to a file (default `switchfin.log`).
-- `-version` — print the version and exit.
-The overlay can also be toggled in **Settings → Others → Debug**. On Switch, pass arguments via `nxlink` (see above).
-
-If a video shows a black screen or garbled picture, check `mpv_*.log` — it usually reveals an unsupported codec, hardware decode failure, or a server error. Attach it when reporting decoding bugs.
-
-## Acknowledgements
-
-- **@xfangfang** for [wiliwili](https://github.com/xfangfang/wiliwili)
-- @devkitpro and switchbrew for [libnx](https://github.com/switchbrew/libnx)
-- @natinusala and XITRIX for [borealis](https://github.com/natinusala/borealis)
-- @proconsule for [nxmp](https://github.com/proconsule/nxmp)
-- @averne for [FFmpeg](https://github.com/averne/FFmpeg) hwaccel backend
-- @averne for [mpv](https://github.com/averne/mpv) deko3d backend
+The package script writes `build_psc_client/Switchfin-PSC-AutoBleem2.zip` locally. The PlayStation Classic target is selected with `-DPLATFORM_PSC=ON`; see [PSC development notes](docs/PLAYSTATION_CLASSIC.md). Source is based on upstream Switchfin and retains its [Apache 2.0 license](LICENSE).
