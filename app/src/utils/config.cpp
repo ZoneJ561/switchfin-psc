@@ -343,7 +343,11 @@ bool AppConfig::init() {
     HTTP::PROXY = this->getItem(HTTP_PROXY, std::string("http://192.168.1.1:1080"));
 
     // 初始化是否全屏，必须在创建窗口前设置此值
+#ifdef __PSC__
+    VideoContext::FULLSCREEN = this->getItem(FULLSCREEN, true);
+#else
     VideoContext::FULLSCREEN = this->getItem(FULLSCREEN, false);
+#endif
 
     // 初始化是否固定显示底部进度条
     MPVCore::BOTTOM_BAR = this->getItem(PLAYER_BOTTOM_BAR, true);
@@ -351,9 +355,13 @@ bool AppConfig::init() {
     MPVCore::TOUCH_GESTURE = this->getItem(TOUCH_GESTURE, true);
     MPVCore::CLIP_POINT = this->getItem(CLIP_POINT, true);
     // 初始化内存缓存大小
+#ifdef __PSC__
+    MPVCore::INMEMORY_CACHE = this->getItem(PLAYER_INMEMORY_CACHE, 4);
+#else
     MPVCore::INMEMORY_CACHE = this->getItem(PLAYER_INMEMORY_CACHE, 10);
+#endif
     // 是否使用低质量解码
-#if defined(__PSV__) || defined(__PS4__) || defined(__SWITCH__)
+#if defined(__PSV__) || defined(__PS4__) || defined(__SWITCH__) || defined(__PSC__)
     MPVCore::LOW_QUALITY = this->getItem(PLAYER_LOW_QUALITY, true);
 #else
     MPVCore::LOW_QUALITY = this->getItem(PLAYER_LOW_QUALITY, false);
@@ -362,7 +370,11 @@ bool AppConfig::init() {
 
     // 初始化是否使用硬件加速
     MPVCore::VO = this->getItem(MPV_VO, MPVCore::VO);
+#ifdef __PSC__
+    MPVCore::HARDWARE_DEC = this->getItem(PLAYER_HWDEC, false);
+#else
     MPVCore::HARDWARE_DEC = this->getItem(PLAYER_HWDEC, true);
+#endif
     MPVCore::FORCE_DIRECTPLAY = this->getItem(FORCE_DIRECTPLAY, false);
     MPVCore::VIDEO_CODEC = this->getItem(TRANSCODEC, MPVCore::VIDEO_CODEC);
     MPVCore::AUDIO_CHANNELS = this->getItem(AUDIO_CHANNELS, MPVCore::AUDIO_CHANNELS);
@@ -383,7 +395,11 @@ bool AppConfig::init() {
     DanmakuCore::DANMAKU_STYLE_LINE_HEIGHT = this->getItem(DANMAKU_STYLE_LINE_HEIGHT, 120);
     DanmakuCore::DANMAKU_STYLE_SPEED = this->getItem(DANMAKU_STYLE_SPEED, 100);
 
+#ifdef __PSC__
+    ThreadPool::max_thread_num = this->getItem(REQUEST_THREADS, 2);
+#else
     ThreadPool::max_thread_num = this->getItem(REQUEST_THREADS, ThreadPool::max_thread_num);
+#endif
 
     // 初始化 deviceId
     if (this->device.empty()) this->device = generateDeviceId();
@@ -463,6 +479,8 @@ bool AppConfig::init() {
         // 初始化纹理缓存数量
 #if defined(__PSV__) || defined(__PS4__)
         brls::TextureCache::instance().cache.setCapacity(1);
+#elif defined(__PSC__)
+        brls::TextureCache::instance().cache.setCapacity(getItem(TEXTURE_CACHE_NUM, 32));
 #else
         brls::TextureCache::instance().cache.setCapacity(getItem(TEXTURE_CACHE_NUM, 200));
 #endif

@@ -187,7 +187,11 @@ public:
     inline static std::string VO = "libmpv";
 #endif
     inline static std::string VIDEO_CODEC = "h264";
+#ifdef __PSC__
+    inline static int64_t VIDEO_QUALITY = 1500000; // 480p H.264/AAC until hardware playback is verified
+#else
     inline static int64_t VIDEO_QUALITY = 0;
+#endif
 
     inline static bool FORCE_DIRECTPLAY = false;
 

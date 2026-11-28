@@ -8,7 +8,8 @@ triplet=armv8-sony-linux-gnueabihf
 test -x "/opt/psc/bin/$triplet-gcc" || { echo "AutoBleem PSC image required" >&2; exit 1; }
 
 fetch() {
-    local name="$1" url="$2" tag="$3" revision="$4" path="$work/src/$name"
+    local name="$1" url="$2" tag="$3" revision="$4" path
+    path="$work/src/$name"
     if [[ ! -d "$path/.git" ]]; then
         git clone --depth 1 --branch "$tag" "$url" "$path"
     fi

@@ -176,7 +176,12 @@ bool PlayerView::playIndex(int index) {
 }
 
 void PlayerView::playMedia(const uint64_t seekTicks) {
-#if defined(__PS4__)
+#if defined(__PSC__)
+    int maxAllowedHeight = 480;
+    if (MPVCore::VIDEO_QUALITY == 0) maxAllowedHeight = 2160;
+    else if (MPVCore::VIDEO_QUALITY <= 750000) maxAllowedHeight = 360;
+    else if (MPVCore::VIDEO_QUALITY > 1500000) maxAllowedHeight = 720;
+#elif defined(__PS4__)
     int maxAllowedHeight = 1080;
 #else
 #if defined(__PSV__)
@@ -314,6 +319,20 @@ void PlayerView::playMedia(const uint64_t seekTicks) {
             },
         },
     };
+
+#ifdef __PSC__
+    // PSC has no verified hardware decoder. Ask Jellyfin for a bounded HLS
+    // H.264/AAC stream; unsupported codecs must be transcoded server-side.
+    profile["DirectPlayProfiles"] = {
+        {{"Type", "Audio"}, {"AudioCodec", "aac,mp3"}},
+        {{"Type", "Video"}, {"VideoCodec", "h264"}, {"AudioCodec", "aac"}}
+    };
+    profile["TranscodingProfiles"] = {
+        {{"Type", "Audio"}},
+        {{"Container", "ts"}, {"Type", "Video"}, {"VideoCodec", "h264"},
+         {"AudioCodec", "aac"}, {"Protocol", "hls"}, {"Conditions", conditions}}
+    };
+#endif
 
     nlohmann::json param = {
         {"UserId", AppConfig::instance().getUserId()},
@@ -496,6 +515,12 @@ void PlayerView::requestDanmaku() {
 }
 
 bool PlayerView::toggleQuality() {
+#ifdef __PSC__
+    std::vector<std::string> options = {
+        "Original (experimental)", "720p high (4 Mbps)", "720p (2.5 Mbps)",
+        "480p (1.5 Mbps)", "360p (750 Kbps)"};
+    std::vector<int64_t> values = {0, 4000000, 2500000, 1500000, 750000};
+#else
     static std::set<std::string> codecs = {"hevc", "av1", "vp9"};
     std::vector<std::string> options = {"main/player/auto"_i18n};
     std::vector<int64_t> values = {0};
@@ -519,6 +544,7 @@ bool PlayerView::toggleQuality() {
     if (videoBitRate >= 720000) options.push_back("1.5 Mbps"), values.push_back(1500000);
     options.push_back("720 kbps"), values.push_back(720000);
     options.push_back("420 kbps"), values.push_back(420000);
+#endif
 
     auto it = std::find(values.begin(), values.end(), MPVCore::VIDEO_QUALITY);
     if (it == values.end()) it = values.begin();
