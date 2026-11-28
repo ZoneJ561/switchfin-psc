@@ -1,5 +1,7 @@
 # Switchfin PlayStation Classic test build
 
+Original Switchfin by dragonflylee. PlayStation Classic port by @God1yNigga.
+
 This is an unpublished AutoBleem 2 test build. Copy the `Apps/switchfin` folder from the ZIP to the root of the AutoBleem USB drive, then launch Switchfin from AutoBleem's Apps menu. Keep the existing probe installed separately if you want it for controller checks.
 
 Test in this order:
