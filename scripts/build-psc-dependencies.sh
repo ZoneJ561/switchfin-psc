@@ -142,8 +142,9 @@ if [[ ! -f "$prefix/lib/libmpv.so" ]]; then
     meson setup "$work/mpv" "$work/src/mpv" --cross-file "$work/psc-meson.ini" \
       --prefix "$prefix" --buildtype release -Ddefault_library=shared \
       -Dcplayer=false -Dlibmpv=true -Dlibplacebo=disabled -Dlibplacebo-next=disabled \
-      -Dplain-gl=enabled -Degl=enabled -Dalsa=enabled -Dlua=disabled \
-      -Dlibarchive=disabled -Dlibavdevice=disabled -Dsdl2=disabled
+      -Dplain-gl=enabled -Degl=enabled -Dalsa=disabled -Dlua=disabled \
+      -Dlibarchive=disabled -Dlibavdevice=disabled \
+      -Dsdl2=enabled -Dsdl2-audio=enabled -Dsdl2-video=disabled
     meson compile -C "$work/mpv" -j 4
     meson install -C "$work/mpv"
 fi
