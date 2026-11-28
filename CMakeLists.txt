@@ -241,6 +241,7 @@ target_compile_definitions(${PROJECT_NAME} PRIVATE
 )
 if (PLATFORM_PSC)
     target_compile_definitions(${PROJECT_NAME} PRIVATE __PSC__)
+    target_sources(${PROJECT_NAME} PRIVATE app/platform/psc/glibc_compat.c)
     find_library(PSC_GLES2 GLESv2 REQUIRED)
     find_library(PSC_EGL EGL REQUIRED)
     target_link_libraries(${PROJECT_NAME} PRIVATE ${PSC_GLES2} ${PSC_EGL})

@@ -12,7 +12,11 @@ if [[ ! -x /opt/psc/bin/armv8-sony-linux-gnueabihf-g++ ]]; then
 fi
 probe=OFF
 if [[ "$mode" == probe ]]; then probe=ON; fi
+if [[ "$mode" == client ]]; then
+    bash "$root/scripts/build-psc-dependencies.sh"
+fi
 cmake -S "$root" -B "$root/build_psc_$mode" -DPLATFORM_PSC=ON -DPSC_PROBE="$probe" \
+    -DPSC_DEPS_PREFIX="$root/build_psc_deps/prefix" \
     -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE="$root/cmake/toolchains/psc.cmake"
 cmake --build "$root/build_psc_$mode" --parallel
 binary="$root/build_psc_$mode/app/platform/psc/switchfin-psc-probe"
