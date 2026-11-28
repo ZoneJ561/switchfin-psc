@@ -1,0 +1,12 @@
+# Switchfin PlayStation Classic test build
+
+This is an unpublished AutoBleem 2 test build. Copy the `Apps/switchfin` folder from the ZIP to the root of the AutoBleem USB drive, then launch Switchfin from AutoBleem's Apps menu. Keep the existing probe installed separately if you want it for controller checks.
+
+Test in this order:
+
+1. Launch the app and check that the interface appears and the controller can navigate it. Hold Start and Select to return to AutoBleem if necessary.
+2. Add a Jellyfin server and confirm login and library browsing.
+3. Play a short H.264/AAC video, then test pause, seek, and audio. Try a subtitle track.
+4. Play a longer video and note any stutter, overheating, or exit to the launcher.
+
+If the app fails or playback misbehaves, reconnect the USB drive to the PC and share `System/Logs/AB_err.txt`, along with what you did just before the problem. Do not publish this build until console testing is complete.

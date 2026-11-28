@@ -18,7 +18,7 @@ fi
 cmake -S "$root" -B "$root/build_psc_$mode" -DPLATFORM_PSC=ON -DPSC_PROBE="$probe" \
     -DPSC_DEPS_PREFIX="$root/build_psc_deps/prefix" \
     -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE="$root/cmake/toolchains/psc.cmake"
-cmake --build "$root/build_psc_$mode" --parallel
+cmake --build "$root/build_psc_$mode" --parallel 4
 binary="$root/build_psc_$mode/app/platform/psc/switchfin-psc-probe"
 if [[ "$mode" == client ]]; then
     binary="$root/build_psc_client/Switchfin"
