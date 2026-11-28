@@ -13,6 +13,9 @@ static inline void check_error(int status) {
 }
 
 #ifdef __PSC__
+static brls::VoidEvent::Subscription pscPresentSubscription;
+static bool pscPresentPending = false;
+
 static void redact_psc_log(std::string& value) {
     for (const std::string key : {"ApiKey=", "api_key=", "X-Emby-Token="}) {
         size_t offset = 0;
@@ -476,6 +479,15 @@ void MPVCore::init() {
         setFrameSize(this->rect);
     });
 
+#ifdef __PSC__
+    pscPresentSubscription = brls::Application::getRunLoopEvent()->subscribe([this]() {
+        if (pscPresentPending && mpv_context) {
+            pscPresentPending = false;
+            mpv_render_context_report_swap(mpv_context);
+        }
+    });
+#endif
+
 #if defined(BOREALIS_USE_OPENGL) && !defined(MPV_SW_RENDER)
     // Get default framebuffer
     glGetIntegerv(GL_FRAMEBUFFER_BINDING, &default_framebuffer);
@@ -488,6 +500,10 @@ void MPVCore::clean() {
     if (this->mpv) check_error(mpv_command_string(this->mpv, "quit"));
     brls::Application::getWindowFocusChangedEvent()->unsubscribe(focusSubscription);
     brls::Application::getWindowSizeChangedEvent()->unsubscribe(sizeSubscription);
+#ifdef __PSC__
+    brls::Application::getRunLoopEvent()->unsubscribe(pscPresentSubscription);
+    pscPresentPending = false;
+#endif
 
     brls::Logger::info("trying free mpv context");
 #if defined(MPV_RENDER_TICKING)
@@ -670,7 +686,11 @@ void MPVCore::draw(brls::Rect area, float alpha) {
         glBindFramebuffer(GL_FRAMEBUFFER, default_framebuffer);
         glViewport(0, 0, brls::Application::windowWidth, brls::Application::windowHeight);
 #endif
+#ifdef __PSC__
+        pscPresentPending = true;
+#else
         mpv_render_context_report_swap(this->mpv_context);
+#endif
     }
 #endif
 }
@@ -810,8 +830,8 @@ void MPVCore::eventMainLoop() {
                     video_progress = (int64_t)playback_time;
 #ifdef __PSC__
                     if (video_progress > 0 && video_progress % 10 == 0) {
-                        brls::Logger::info("PSC playback health: time={}s, vo-drops={}, decoder-drops={}, cache={:.1f}s",
-                            video_progress, getInt("vo-drop-frame-count"), getInt("decoder-frame-drop-count"),
+                        brls::Logger::info("PSC playback health: time={}s, ui-fps={}, vo-drops={}, decoder-drops={}, cache={:.1f}s",
+                            video_progress, brls::Application::getFPS(), getInt("vo-drop-frame-count"), getInt("decoder-frame-drop-count"),
                             getDouble("demuxer-cache-duration"));
                     }
 #endif
