@@ -43,7 +43,8 @@ if [[ ! -f "$prefix/lib/libcurl.a" ]]; then
       -DBUILD_CURL_EXE=OFF -DBUILD_TESTING=OFF -DCURL_USE_OPENSSL=ON \
       -DOPENSSL_ROOT_DIR="$prefix" -DHTTP_ONLY=ON \
       -DCURL_DISABLE_LDAP=ON -DCURL_DISABLE_LDAPS=ON \
-      -DUSE_LIBIDN2=OFF -DUSE_NGHTTP2=OFF -DCURL_BROTLI=OFF -DCURL_ZSTD=OFF
+      -DUSE_LIBIDN2=OFF -DUSE_NGHTTP2=OFF -DCURL_BROTLI=OFF -DCURL_ZSTD=OFF \
+      -DCURL_USE_LIBPSL=OFF -DCURL_USE_LIBSSH2=OFF
     cmake --build "$work/curl" --parallel 4
     cmake --install "$work/curl"
 fi
