@@ -12,6 +12,20 @@ static inline void check_error(int status) {
     if (status < 0) brls::Logger::error("MPV ERROR => {}", mpv_error_string(status));
 }
 
+#ifdef __PSC__
+static void redact_psc_log(std::string& value) {
+    for (const std::string key : {"ApiKey=", "api_key=", "X-Emby-Token="}) {
+        size_t offset = 0;
+        while ((offset = value.find(key, offset)) != std::string::npos) {
+            size_t start = offset + key.size();
+            size_t end = value.find_first_of("& \t\r\n'\"", start);
+            value.replace(start, (end == std::string::npos ? value.size() : end) - start, "[redacted]");
+            offset = start + 1;
+        }
+    }
+}
+#endif
+
 #ifndef MPV_SW_RENDER
 #ifdef BOREALIS_USE_D3D11
 #include <borealis/platforms/driver/d3d11.hpp>
@@ -678,6 +692,9 @@ void MPVCore::eventMainLoop() {
         case MPV_EVENT_LOG_MESSAGE: {
             auto log = reinterpret_cast<mpv_event_log_message *>(event->data);
             std::string text = log->text;
+#ifdef __PSC__
+            redact_psc_log(text);
+#endif
             while (!text.empty() && text.back() == '\n') text.pop_back();
             if (log->log_level <= MPV_LOG_LEVEL_ERROR) {
                 brls::Logger::error("{}: {}", log->prefix, text);
@@ -709,6 +726,10 @@ void MPVCore::eventMainLoop() {
         case MPV_EVENT_PLAYBACK_RESTART:
             // event 21: 开始播放文件（一般是播放或调整进度结束之后触发）
             brls::Logger::info("MPVCore => EVENT_PLAYBACK_RESTART");
+#ifdef __PSC__
+            brls::Logger::info("PSC decoded video: {}x{}, bitrate={} bps",
+                getInt("video-params/w"), getInt("video-params/h"), getInt("video-bitrate"));
+#endif
             this->video_stopped = false;
             if (this->isPaused())
                 mpvCoreEvent.fire(MpvEventEnum::MPV_PAUSE);

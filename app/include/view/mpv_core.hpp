@@ -188,7 +188,7 @@ public:
 #endif
     inline static std::string VIDEO_CODEC = "h264";
 #ifdef __PSC__
-    inline static int64_t VIDEO_QUALITY = 1500000; // 480p H.264/AAC until hardware playback is verified
+    inline static int64_t VIDEO_QUALITY = 2500000; // 720p H.264/AAC TV default
 #else
     inline static int64_t VIDEO_QUALITY = 0;
 #endif

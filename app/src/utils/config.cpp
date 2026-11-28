@@ -352,7 +352,11 @@ bool AppConfig::init() {
     // 初始化是否固定显示底部进度条
     MPVCore::BOTTOM_BAR = this->getItem(PLAYER_BOTTOM_BAR, true);
     MPVCore::OSD_ON_TOGGLE = this->getItem(OSD_ON_TOGGLE, true);
+#ifdef __PSC__
+    MPVCore::TOUCH_GESTURE = false;
+#else
     MPVCore::TOUCH_GESTURE = this->getItem(TOUCH_GESTURE, true);
+#endif
     MPVCore::CLIP_POINT = this->getItem(CLIP_POINT, true);
     // 初始化内存缓存大小
 #ifdef __PSC__
@@ -361,7 +365,9 @@ bool AppConfig::init() {
     MPVCore::INMEMORY_CACHE = this->getItem(PLAYER_INMEMORY_CACHE, 10);
 #endif
     // 是否使用低质量解码
-#if defined(__PSV__) || defined(__PS4__) || defined(__SWITCH__) || defined(__PSC__)
+#ifdef __PSC__
+    MPVCore::LOW_QUALITY = this->getItem(PLAYER_LOW_QUALITY, false);
+#elif defined(__PSV__) || defined(__PS4__) || defined(__SWITCH__)
     MPVCore::LOW_QUALITY = this->getItem(PLAYER_LOW_QUALITY, true);
 #else
     MPVCore::LOW_QUALITY = this->getItem(PLAYER_LOW_QUALITY, false);
@@ -384,7 +390,11 @@ bool AppConfig::init() {
     MPVCore::VIDEO_SPEED = this->getItem(PLAYER_SPEED, MPVCore::VIDEO_SPEED);
     // 初始化视频比例
     MPVCore::VIDEO_ASPECT = this->getItem(PLAYER_ASPECT, MPVCore::VIDEO_ASPECT);
+#ifdef __PSC__
+    MPVCore::OSD_TV_MODE = true;
+#else
     MPVCore::OSD_TV_MODE = this->getItem(PLAYER_TV_MODE, false);
+#endif
     MPVCore::LATENCY_HACKS = this->getItem(PLAYER_LATENCY_HACKS, MPVCore::LATENCY_HACKS);
 
     // 初始化弹幕相关内容

@@ -275,11 +275,17 @@ void SettingTab::onCreate() {
         MPVCore::TOUCH_GESTURE = value;
         conf.setItem(AppConfig::TOUCH_GESTURE, value);
     });
+#ifdef __PSC__
+    btnTouchGesture->setVisibility(brls::Visibility::GONE);
+#endif
 
     btnTvOsdMode->init("main/setting/control/tv_osd"_i18n, MPVCore::OSD_TV_MODE, [&conf](bool value) {
         MPVCore::OSD_TV_MODE = value;
         conf.setItem(AppConfig::PLAYER_TV_MODE, value);
     });
+#ifdef __PSC__
+    btnTvOsdMode->setVisibility(brls::Visibility::GONE);
+#endif
 
     btnClipPoint->init("main/setting/playback/clip_point"_i18n, MPVCore::CLIP_POINT, [&conf](bool value) {
         MPVCore::CLIP_POINT = value;

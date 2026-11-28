@@ -164,6 +164,7 @@ VideoView::VideoView() {
 
     osdSlider->getProgressEvent().subscribe([this](float progress) { this->showOSD(false); });
 
+#ifndef __PSC__
     /// 组件触摸事件
     /// 单击控制 OSD
     /// 双击控制播放与暂停
@@ -272,6 +273,7 @@ VideoView::VideoView() {
             break;
         }
     }));
+#endif
 
     /// 播放/暂停 按钮
     this->btnToggle->registerClickAction([](...) {

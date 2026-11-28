@@ -66,6 +66,7 @@ PlayerSetting::PlayerSetting(const jellyfin::Source* src) {
         }
     }
     // 字幕选择
+#ifndef __PSC__
     if (subTrack.size() > 1) {
         // sid may name a track missing from the list (e.g. a sub-add that
         // finished after track-list was read), so map ids instead of indexing
@@ -76,7 +77,9 @@ PlayerSetting::PlayerSetting(const jellyfin::Source* src) {
             selectedSubtitle = subId[selected];
             mpv.setInt("sid", selectedSubtitle);
         });
-    } else if (subSource.size() > 1) {
+    } else
+#endif
+    if (subSource.size() > 1) {
         int value = 0;
         for (size_t i = 0; i < subStream.size(); i++)
             if (subStream[i] == selectedSubtitle) value = i;

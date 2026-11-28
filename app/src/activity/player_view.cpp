@@ -53,6 +53,7 @@ PlayerView::PlayerView(const jellyfin::Item& item, const uint64_t seekTicks, con
             this->reportStop();
             break;
         case MpvEventEnum::MPV_LOADED: {
+#ifndef __PSC__
             auto& svr = AppConfig::instance().getUrl();
             const char* flag = MPVCore::SUBS_FALLBACK ? "select" : "auto";
             // 移除其他备用链接
@@ -64,6 +65,7 @@ PlayerView::PlayerView(const jellyfin::Item& item, const uint64_t seekTicks, con
                     }
                 }
             }
+#endif
             if (PlayerSetting::selectedSubtitle > 0 && this->playMethod == jellyfin::methodDirectPlay) {
                 mpv.setInt("sid", PlayerSetting::selectedSubtitle);
             }
@@ -336,10 +338,14 @@ void PlayerView::playMedia(const uint64_t seekTicks) {
     nlohmann::json param = {
         {"UserId", AppConfig::instance().getUserId()},
         {"MediaSourceId", this->sourceId},
-#if defined(__PSV__)
+#if defined(__PSV__) || defined(__PSC__)
         {"AlwaysBurnInSubtitleWhenTranscoding", PlayerSetting::selectedSubtitle > 0},
 #endif
+#ifdef __PSC__
+        {"AllowAudioStreamCopy", false},
+#else
         {"AllowAudioStreamCopy", true},
+#endif
         {"DeviceProfile", profile},
     };
 
@@ -394,7 +400,8 @@ void PlayerView::playMedia(const uint64_t seekTicks) {
                 // bitrate. Direct play can otherwise fetch the original file
                 // even when the user selected 480p.
                 if (!MPVCore::FORCE_DIRECTPLAY && item.SupportsTranscoding && !item.TranscodingUrl.empty()) {
-                    brls::Logger::info("PSC playback: server transcode, requested {} bps", MPVCore::VIDEO_QUALITY);
+                    brls::Logger::info("PSC playback: server transcode, requested {} bps, subtitle index {}",
+                        MPVCore::VIDEO_QUALITY, PlayerSetting::selectedSubtitle);
                     this->playMethod = jellyfin::methodTranscode;
                     mpv.setUrl(svr + item.TranscodingUrl, ssextra.str());
                     this->stream = std::move(item);
