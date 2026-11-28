@@ -79,7 +79,7 @@ c = '/opt/psc/bin/$triplet-gcc'
 cpp = '/opt/psc/bin/$triplet-g++'
 ar = '/opt/psc/bin/$triplet-ar'
 strip = '/opt/psc/bin/$triplet-strip'
-pkg-config = 'pkg-config'
+pkgconfig = '/usr/bin/pkg-config'
 
 [properties]
 pkg_config_libdir = ['$prefix/lib/pkgconfig', '/opt/psc/sysroot/usr/lib/pkgconfig', '/opt/psc/sysroot/usr/share/pkgconfig']
