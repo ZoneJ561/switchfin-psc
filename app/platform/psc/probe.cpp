@@ -31,6 +31,17 @@ int main(int, char**) {
         if (SDL_IsGameController(i)) { pad = SDL_GameControllerOpen(i); break; }
     }
     std::fprintf(stderr, "PSC probe: controller=%s\n", pad ? SDL_GameControllerName(pad) : "none");
+    if (pad) {
+        SDL_Joystick* joystick = SDL_GameControllerGetJoystick(pad);
+        std::fprintf(stderr, "PSC probe: joystick buttons=%d axes=%d hats=%d\n",
+                     SDL_JoystickNumButtons(joystick), SDL_JoystickNumAxes(joystick),
+                     SDL_JoystickNumHats(joystick));
+        char* mapping = SDL_GameControllerMapping(pad);
+        if (mapping) {
+            std::fprintf(stderr, "PSC probe: mapping=%s\n", mapping);
+            SDL_free(mapping);
+        }
+    }
     bool running = true;
     Uint32 start = SDL_GetTicks();
     while (running && SDL_GetTicks() - start < 30000) {
@@ -41,6 +52,18 @@ int main(int, char**) {
                 std::fprintf(stderr, "PSC probe: button=%u\n", event.cbutton.button);
                 if (event.cbutton.button == SDL_CONTROLLER_BUTTON_B) running = false;
             }
+            if (event.type == SDL_JOYBUTTONDOWN)
+                std::fprintf(stderr, "PSC probe: raw-button=%u\n", event.jbutton.button);
+            if (event.type == SDL_CONTROLLERAXISMOTION &&
+                (event.caxis.axis == SDL_CONTROLLER_AXIS_TRIGGERLEFT ||
+                 event.caxis.axis == SDL_CONTROLLER_AXIS_TRIGGERRIGHT) &&
+                event.caxis.value > 20000)
+                std::fprintf(stderr, "PSC probe: trigger-axis=%u value=%d\n",
+                             event.caxis.axis, event.caxis.value);
+            if (event.type == SDL_JOYAXISMOTION &&
+                (event.jaxis.axis == 2 || event.jaxis.axis == 5) && event.jaxis.value > 20000)
+                std::fprintf(stderr, "PSC probe: raw-axis=%u value=%d\n",
+                             event.jaxis.axis, event.jaxis.value);
         }
         glViewport(0, 0, 1280, 720);
         glClearColor(0.05f, 0.15f, 0.35f, 1.0f);
