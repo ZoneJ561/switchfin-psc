@@ -48,4 +48,23 @@ if [[ ! -f "$prefix/lib/libcurl.a" ]]; then
     cmake --build "$work/curl" --parallel 4
     cmake --install "$work/curl"
 fi
-echo "PSC OpenSSL/curl libraries installed at $prefix"
+
+# mpv uses shared FFmpeg libraries. Build against the PSC's glibc 2.24
+# sysroot so the loader can resolve them on the console.
+if [[ ! -f "$prefix/lib/libavformat.so" ]]; then
+    fetch ffmpeg https://github.com/FFmpeg/FFmpeg.git n6.1.6 f1e3a2bf7a2f2cde936d1ed97f09a26853d20125
+    pushd "$work/src/ffmpeg" >/dev/null
+    PKG_CONFIG_LIBDIR="$prefix/lib/pkgconfig:/opt/psc/sysroot/usr/lib/pkgconfig:/opt/psc/sysroot/usr/share/pkgconfig" \
+      PKG_CONFIG_SYSROOT_DIR= \
+      ./configure --prefix="$prefix" --target-os=linux --arch=arm \
+      --cross-prefix="/opt/psc/bin/$triplet-" --sysroot=/opt/psc/sysroot \
+      --enable-cross-compile --enable-shared --disable-static \
+      --disable-programs --disable-doc --disable-debug --disable-autodetect \
+      --enable-network --enable-openssl \
+      --extra-cflags="-I$prefix/include -march=armv8-a -mfpu=neon-fp-armv8 -mfloat-abi=hard" \
+      --extra-ldflags="-L$prefix/lib" --extra-libs="-lssl -lcrypto -lpthread -ldl"
+    make -j4
+    make install
+    popd >/dev/null
+fi
+echo "PSC OpenSSL, curl and FFmpeg libraries installed at $prefix"
