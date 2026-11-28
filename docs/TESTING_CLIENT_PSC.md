@@ -6,7 +6,7 @@ Test in this order:
 
 1. Launch the app and check the original controller mapping: X confirms and Circle goes back. Hold Start and Select to return to AutoBleem if necessary.
 2. Add a Jellyfin server and confirm login and library browsing.
-3. Play a high resolution source at the default 720p preset. Compare 720p high (5 Mbps) with 1080p (6 or 8 Mbps). Note visible stutter and check picture clarity and audio, then pause and seek. The 1080p presets are experimental software decoding choices.
+3. Play a high resolution source at the default 720p high (5 Mbps) preset. Compare it with 1080p (6 or 8 Mbps). Note visible stutter and check picture clarity and audio, then pause and seek. The 1080p presets are experimental software decoding choices.
 4. Open player settings with the controller, select a subtitle track, and check whether it appears after the server transcode restarts.
 5. Play a longer video and note any stutter or exit to the launcher.
 
