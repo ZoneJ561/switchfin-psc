@@ -1,12 +1,25 @@
 cmake_minimum_required(VERSION 3.18)
 
-# The first PSC milestone is an isolated SDL/GLES diagnostic. It deliberately
-# does not link Switchfin or claim that media playback has been ported.
-option(PLATFORM_PSC "Build the PlayStation Classic platform diagnostic" OFF)
-if (PLATFORM_PSC)
+# The probe is kept separate from the client so hardware diagnostics remain
+# available while the media dependencies are brought up.
+option(PLATFORM_PSC "Build for PlayStation Classic" OFF)
+option(PSC_PROBE "Build only the PlayStation Classic SDL/GLES probe" OFF)
+if (PLATFORM_PSC AND PSC_PROBE)
     project(SwitchfinPSCProbe LANGUAGES C CXX)
     add_subdirectory(app/platform/psc)
     return()
+endif ()
+
+if (PLATFORM_PSC)
+    # Borealis already has the SDL2/GLES2 Linux backend. Select it explicitly
+    # until the PSC-specific backend can be split out of the Borealis submodule.
+    set(PLATFORM_DESKTOP ON)
+    set(USE_SDL2 ON)
+    set(USE_SYSTEM_SDL2 ON)
+    set(USE_GLFW OFF)
+    set(USE_GLES2 ON)
+    set(USE_EGL ON)
+    set(SIMPLE_HIGHLIGHT ON)
 endif ()
 
 # build options
@@ -226,6 +239,12 @@ target_compile_definitions(${PROJECT_NAME} PRIVATE
     BUILD_TAG_SHORT=${GIT_TAG_SHORT}
     BUILD_PACKAGE_NAME=${PROJECT_NAME}
 )
+if (PLATFORM_PSC)
+    target_compile_definitions(${PROJECT_NAME} PRIVATE __PSC__)
+    find_library(PSC_GLES2 GLESv2 REQUIRED)
+    find_library(PSC_EGL EGL REQUIRED)
+    target_link_libraries(${PROJECT_NAME} PRIVATE ${PSC_GLES2} ${PSC_EGL})
+endif ()
 
 # building release file
 if (PLATFORM_DESKTOP)

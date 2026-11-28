@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
-binary="$root/build_psc/app/platform/psc/switchfin-psc-probe"
+binary="$root/build_psc_probe/app/platform/psc/switchfin-psc-probe"
 test -f "$binary" || { echo "Build the probe first" >&2; exit 1; }
 "${PSC_READELF:-/opt/psc/bin/armv8-sony-linux-gnueabihf-readelf}" -h "$binary" | grep -q 'Machine:.*ARM'
-stage="$root/build_psc/package/Apps/switchfin-psc-probe"
+stage="$root/build_psc_probe/package/Apps/switchfin-psc-probe"
 mkdir -p "$stage/bin/psc"
 rm -f "$stage/run.sh" # remove a stale file from an earlier probe package
 cp "$binary" "$stage/bin/psc/switchfin-psc-probe"
@@ -12,7 +12,7 @@ cp "$root/app/platform/psc/app.ini" "$stage/app.ini"
 cp "$root/resources/icon/icon.jpg" "$stage/icon.jpg"
 cp "$root/docs/TESTING_PSC.md" "$stage/readme.txt"
 chmod +x "$stage/bin/psc/switchfin-psc-probe"
-python3 - "$root/build_psc/package" "$root/build_psc/Switchfin-PSC-Probe.zip" <<'PY'
+python3 - "$root/build_psc_probe/package" "$root/build_psc_probe/Switchfin-PSC-Probe.zip" <<'PY'
 from pathlib import Path
 import sys
 import zipfile
