@@ -17,7 +17,11 @@ public:
     static void checkUpdate(int delay = 2000, bool showUpToDateDialog = false);
 
     inline static std::shared_ptr<std::atomic_bool> updating = std::make_shared<std::atomic_bool>(true);
+#ifdef __PSC__
+    inline static std::string git_repo = "ZoneJ561/switchfin-psc";
+#else
     inline static std::string git_repo = "dragonflylee/switchfin";
+#endif
 };
 
 struct AppUser {

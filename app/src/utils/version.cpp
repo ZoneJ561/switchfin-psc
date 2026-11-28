@@ -156,6 +156,13 @@ void AppVersion::checkUpdate(int delay, bool showUpToDateDialog) {
             std::string url = fmt::format("https://api.github.com/repos/{}/releases/latest", git_repo);
             auto resp = HTTP::get(url, HTTP::Timeout{});
             nlohmann::json j = nlohmann::json::parse(resp);
+#ifdef __PSC__
+            // Only offer releases that actually include an AutoBleem 2 package.
+            auto assets = j.value("assets", nlohmann::json::array());
+            if (!assets.is_array() || !std::any_of(assets.begin(), assets.end(), [](const auto& asset) {
+                    return asset.value("name", std::string{}) == "Switchfin-PSC-AutoBleem2.zip";
+                })) return;
+#endif
             std::string latest_ver = j.at("tag_name").get<std::string>();
             if (!needUpdate(latest_ver)) {
                 brls::Logger::info("App is up to date");
@@ -165,6 +172,10 @@ void AppVersion::checkUpdate(int delay, bool showUpToDateDialog) {
 
             brls::sync([latest_ver]() {
                 std::string title = brls::getStr("main/setting/others/upgrade", latest_ver);
+#ifdef __PSC__
+                std::string url = fmt::format("https://github.com/{}/releases/tag/{}", git_repo, latest_ver);
+                title += fmt::format("\nAutoBleem 2 update: download the PSC ZIP on a PC and extract it to your USB drive.\n{}", url);
+#endif
                 auto dialog = new brls::Dialog(title);
                 dialog->addButton("hints/cancel"_i18n, []() {});
 #ifdef __SWITCH__
@@ -192,6 +203,8 @@ void AppVersion::checkUpdate(int delay, bool showUpToDateDialog) {
                         }
                     });
                 });
+#elif defined(__PSC__)
+                dialog->addButton("hints/ok"_i18n, [] {});
 #else
                 std::string url = fmt::format("https://github.com/{}/releases/tag/{}", git_repo, latest_ver);
                 dialog->addButton("hints/ok"_i18n, [url] { brls::Application::getPlatform()->openBrowser(url); });
