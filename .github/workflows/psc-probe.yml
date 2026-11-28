@@ -1,0 +1,28 @@
+name: PlayStation Classic probe
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/playstation-classic]
+
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    container:
+      image: ghcr.io/autobleem2/autobleem-build:develop
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Build and validate PSC diagnostic
+        run: bash scripts/build-psc.sh
+      - name: Package PSC diagnostic
+        run: bash scripts/package-psc-probe.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Switchfin-PSC-Probe
+          path: build_psc/Switchfin-PSC-Probe.zip
+          if-no-files-found: error

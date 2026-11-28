@@ -1,5 +1,14 @@
 cmake_minimum_required(VERSION 3.18)
 
+# The first PSC milestone is an isolated SDL/GLES diagnostic. It deliberately
+# does not link Switchfin or claim that media playback has been ported.
+option(PLATFORM_PSC "Build the PlayStation Classic platform diagnostic" OFF)
+if (PLATFORM_PSC)
+    project(SwitchfinPSCProbe LANGUAGES C CXX)
+    add_subdirectory(app/platform/psc)
+    return()
+endif ()
+
 # build options
 set(BOREALIS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/library/borealis)
 set(BOREALIS_LIBRARY ${BOREALIS_DIR}/library)

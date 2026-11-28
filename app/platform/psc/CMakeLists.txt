@@ -1,0 +1,8 @@
+find_package(SDL2 REQUIRED)
+find_library(PSC_GLES2 GLESv2 REQUIRED)
+find_library(PSC_EGL EGL REQUIRED)
+add_executable(switchfin-psc-probe probe.cpp)
+target_compile_features(switchfin-psc-probe PRIVATE cxx_std_11)
+target_include_directories(switchfin-psc-probe PRIVATE ${SDL2_INCLUDE_DIRS})
+target_link_libraries(switchfin-psc-probe PRIVATE SDL2 ${PSC_GLES2} ${PSC_EGL})
+set_target_properties(switchfin-psc-probe PROPERTIES BUILD_RPATH "" INSTALL_RPATH "")
