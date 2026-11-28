@@ -6,11 +6,13 @@ prefix="$root/build_psc_deps/prefix"
 stage="$root/build_psc_client/package/Apps/switchfin"
 test -f "$binary" || { echo "Build the PSC client first" >&2; exit 1; }
 test -f "$prefix/lib/libmpv.so" || { echo "Build PSC media libraries first" >&2; exit 1; }
+rm -rf "$stage"
 mkdir -p "$stage/bin/psc" "$stage/lib/psc"
 cp "$binary" "$stage/bin/psc/Switchfin"
 cp "$root/app/platform/psc/client-app.ini" "$stage/app.ini"
 cp "$root/resources/icon/icon.jpg" "$stage/icon.jpg"
-cp -a "$root/resources" "$stage/resources"
+mkdir -p "$stage/resources"
+cp -a "$root/resources/." "$stage/resources/"
 cp "$root/docs/TESTING_CLIENT_PSC.md" "$stage/readme.txt"
 for library in "$prefix"/lib/*.so*; do
     test -f "$library" || continue
