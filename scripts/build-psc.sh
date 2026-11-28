@@ -10,11 +10,6 @@ if [[ ! -x /opt/psc/bin/armv8-sony-linux-gnueabihf-g++ ]]; then
     echo "Run this inside ghcr.io/autobleem2/autobleem-build:develop with the checkout mounted." >&2
     exit 1
 fi
-patch="$root/app/platform/psc/borealis-input-hints.patch"
-if ! git -C "$root/library/borealis" apply --reverse --check "$patch" 2>/dev/null; then
-    git -C "$root/library/borealis" apply --check "$patch"
-    git -C "$root/library/borealis" apply "$patch"
-fi
 probe=OFF
 if [[ "$mode" == probe ]]; then probe=ON; fi
 if [[ "$mode" == client ]]; then
