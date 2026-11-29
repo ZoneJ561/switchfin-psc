@@ -49,7 +49,7 @@ with zipfile.ZipFile(archive_path) as archive:
     binary = archive.read("Apps/switchfin/bin/psc/Switchfin")
     binary_private_patterns = private_patterns[:4]
     assert not any(pattern.search(binary) for pattern in binary_private_patterns), "Private path in executable"
-    version_match = re.search(r"^Version=(\d+\.\d+\.\d+-psc)$", app_ini, re.M)
+    version_match = re.search(r"^Version=(\d+\.\d+\.\d+-psc)\r?$", app_ini, re.M)
     assert version_match, "Missing PSC package version"
     if os.environ.get("GITHUB_REF_NAME", "").endswith("-psc"):
         assert os.environ["GITHUB_REF_NAME"] == f"v{version_match.group(1)}", "Tag and app version differ"
