@@ -96,7 +96,7 @@ Playback defaults to **720p high at 5 Mbps**, using Jellyfin server transcoding 
 
 The app runs from USB and stores its configuration there. See the [console test guide](docs/TESTING_CLIENT_PSC.md) for checks and log locations. There is no public ZIP download while console testing is in progress.
 
-The app checks [this fork's releases](https://github.com/ZoneJ561/switchfin-psc/releases) for a newer AutoBleem 2 ZIP. When one is published, the console shows the release URL; install updates by downloading the ZIP on a PC and extracting it to the AutoBleem 2 USB drive.
+On each launch, the app checks [this fork's latest release](https://github.com/ZoneJ561/switchfin-psc/releases/latest) for a newer version with a `Switchfin-PSC-AutoBleem2.zip` asset. When one is published, the console shows the release URL; install updates by downloading the ZIP on a PC and extracting it to the AutoBleem 2 USB drive. Source commits alone do not trigger an update notice.
 
 ## FAQ
 
