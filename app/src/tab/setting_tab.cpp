@@ -40,6 +40,9 @@ class SettingAbout : public brls::Box {
 public:
     SettingAbout() {
         this->inflateFromXMLRes("xml/view/setting_about.xml");
+#ifdef __PSC__
+        this->labelBrief->setText("PS Classic version ported by @God1yNigga on Instagram\nOriginal by dragonflylee");
+#endif
 
         this->labelTitle->setText(AppVersion::getPackageName());
         this->labelVersion->setText(fmt::format("v{}-{} ({})", AppVersion::getVersion(), AppVersion::getCommit(),
@@ -72,6 +75,7 @@ public:
     ~SettingAbout() { brls::Logger::debug("dialog SettingAbout: delete"); }
 
 private:
+    BRLS_BIND(brls::Label, labelBrief, "setting/about/brief");
     BRLS_BIND(brls::Label, labelTitle, "setting/about/title");
     BRLS_BIND(brls::Label, labelVersion, "setting/about/version");
     BRLS_BIND(brls::Label, labelGithub, "setting/about/github");

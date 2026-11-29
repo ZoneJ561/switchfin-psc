@@ -26,6 +26,7 @@
         title="@i18n/main/about/header"
         marginBottom="15" />
     <brls:Label
+        id="setting/about/brief"
         marginBottom="15"
         text="@i18n/main/about/brief" />
 

@@ -1,8 +1,31 @@
-# Switchfin PlayStation Classic test build
+# SWITCHFIN FOR AUTOBLEEM 2
+Ported By God1yNigga on Instagram
+Support: https://venmo.com/u/godlynigga
 
-Original Switchfin by dragonflylee. PlayStation Classic port by @God1yNigga.
+Original Switchfin by dragonflylee.
 
-This is an unpublished AutoBleem 2 test build. Copy the `Apps/switchfin` folder from the ZIP to the root of the AutoBleem USB drive, then launch Switchfin from AutoBleem's Apps menu. Keep the existing probe installed separately if you want it for controller checks.
+This build is still being tested on the console and the ZIP has not been published on GitHub.
+
+Install: Extract the ZIP at the root of an AutoBleem 2 USB drive so the app is at `Apps/switchfin/`. Safely eject the drive, connect it to the console, and launch Switchfin from AutoBleem 2's Apps menu. A Jellyfin server and network connection are required.
+
+## PlayStation Classic controls
+
+| Button | Menus | Video playback |
+| --- | --- | --- |
+| D-pad | Move focus | Navigate visible controls |
+| Cross (X) | Confirm | Play/pause or activate focused control |
+| Circle | Back/cancel | Hide controls, then leave playback |
+| Square | Context action | Quality, audio, and subtitle settings |
+| Triangle | Context action | Show/hide player controls |
+| L1 / R1 | Previous/next tab | Seek backward/forward |
+| Select | — | Show/hide playback profile |
+| R2 + D-pad Up/Down | — | Adjust volume |
+
+Playback defaults to 720p high (5 Mbps). Select other quality presets with Square during playback. 1080p (6 or 8 Mbps) uses software decoding and is experimental. Actual quality depends on the source and Jellyfin server. Select subtitle and audio tracks in the same settings menu.
+
+The app stores its configuration on the USB drive. It checks this fork's GitHub releases for newer AutoBleem 2 builds, but updates must be downloaded on a PC and extracted to the USB drive. If playback fails, reconnect the drive to a PC and share `System/Logs/AB_err.txt` along with what happened.
+
+## Console test checklist
 
 Test in this order:
 

@@ -2,7 +2,9 @@
 
 Switchfin for PlayStation Classic is a native Jellyfin client based on [Switchfin](https://github.com/dragonflylee/switchfin). It keeps the familiar Switchfin interface shown below and runs from a USB drive on the Sony PlayStation Classic.
 
-Original Switchfin by [dragonflylee](https://github.com/dragonflylee); PlayStation Classic port by @God1yNigga.
+Ported by @God1yNigga on Instagram
+
+Original by **dragonflylee**
 
 **This port is only for AutoBleem 2 on the PlayStation Classic.** It is not a package for Project Eris, the original AutoBleem release, or other Switchfin platforms.
 
