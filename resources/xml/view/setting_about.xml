@@ -27,8 +27,10 @@
         marginBottom="15" />
     <brls:Label
         id="setting/about/brief"
-        marginBottom="15"
         text="@i18n/main/about/brief" />
+    <brls:Label
+        id="setting/about/original"
+        marginBottom="15" />
 
     <brls:Header
         title="@i18n/main/about/repo_header"

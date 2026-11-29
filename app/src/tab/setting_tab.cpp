@@ -41,7 +41,10 @@ public:
     SettingAbout() {
         this->inflateFromXMLRes("xml/view/setting_about.xml");
 #ifdef __PSC__
-        this->labelBrief->setText("PS Classic version ported by @God1yNigga on Instagram\nOriginal by dragonflylee");
+        this->labelBrief->setText("PS Classic version ported by @God1yNigga on Instagram");
+        this->labelOriginal->setText("Original by dragonflylee");
+#else
+        this->labelOriginal->setVisibility(brls::Visibility::GONE);
 #endif
 
         this->labelTitle->setText(AppVersion::getPackageName());
@@ -76,6 +79,7 @@ public:
 
 private:
     BRLS_BIND(brls::Label, labelBrief, "setting/about/brief");
+    BRLS_BIND(brls::Label, labelOriginal, "setting/about/original");
     BRLS_BIND(brls::Label, labelTitle, "setting/about/title");
     BRLS_BIND(brls::Label, labelVersion, "setting/about/version");
     BRLS_BIND(brls::Label, labelGithub, "setting/about/github");
