@@ -2,8 +2,6 @@
 Ported By God1yNigga on Instagram
 Support: https://venmo.com/u/godlynigga
 
-Original Switchfin by dragonflylee.
-
 This build is still being tested on the console and the ZIP has not been published on GitHub.
 
 Install: Extract the ZIP at the root of an AutoBleem 2 USB drive so the app is at `Apps/switchfin/`. Safely eject the drive, connect it to the console, and launch Switchfin from AutoBleem 2's Apps menu. A Jellyfin server and network connection are required.
