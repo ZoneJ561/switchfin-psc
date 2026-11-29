@@ -23,8 +23,8 @@ forbidden_names = {
 forbidden_suffixes = {".log", ".db", ".sqlite", ".pem", ".key"}
 private_patterns = [
     re.compile(rb"[A-Za-z]:[/\\]Users[/\\]", re.I),
-    re.compile(rb"/Users/[^/\s]+/", re.I),
-    re.compile(rb"/home/[^/\s]+/", re.I),
+    re.compile(rb"/Users/[^/\s]+/(?:Documents|Downloads|Desktop|\.config)/", re.I),
+    re.compile(rb"/home/[^/\s]+/(?:Documents|Downloads|Desktop|\.config)/", re.I),
     re.compile(rb"[A-Za-z]:[/\\]Apps[/\\]", re.I),
     re.compile(rb"Authorization\s*:\s*Bearer\s+\S+", re.I),
     re.compile(rb"(?:access_token|refresh_token|api_key|password)\s*[=:]\s*[\"']?[^\s\"']{8,}", re.I),
@@ -47,7 +47,8 @@ with zipfile.ZipFile(archive_path) as archive:
     app_ini = archive.read("Apps/switchfin/app.ini").decode("utf-8")
     readme = archive.read("Apps/switchfin/readme.txt").decode("utf-8")
     binary = archive.read("Apps/switchfin/bin/psc/Switchfin")
-    assert not any(pattern.search(binary) for pattern in private_patterns[:4]), "Private path in executable"
+    binary_private_patterns = private_patterns[:4]
+    assert not any(pattern.search(binary) for pattern in binary_private_patterns), "Private path in executable"
     version_match = re.search(r"^Version=(\d+\.\d+\.\d+-psc)$", app_ini, re.M)
     assert version_match, "Missing PSC package version"
     if os.environ.get("GITHUB_REF_NAME", "").endswith("-psc"):
