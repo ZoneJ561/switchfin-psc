@@ -8,6 +8,7 @@ on:
     - pacbrew
     - mingw-packages
     - macos-dylib
+    - v*-psc
     paths-ignore:
     - scripts/**
     - debian/*

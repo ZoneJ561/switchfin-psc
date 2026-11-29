@@ -1,8 +1,9 @@
-name: PlayStation Classic client bring-up
+name: PlayStation Classic client
 
 on:
   push:
     branches: [feature/playstation-classic]
+    tags: [v*-psc]
   workflow_dispatch:
 
 jobs:
@@ -27,3 +28,39 @@ jobs:
           apt-get install -y --no-install-recommends meson
       - name: Configure and build PSC client
         run: bash scripts/build-psc.sh client
+      - name: Package AutoBleem 2 app
+        run: bash scripts/package-psc-client.sh
+      - name: Audit release ZIP
+        run: python3 scripts/audit-psc-package.py build_psc_client/Switchfin-PSC-AutoBleem2.zip
+      - name: Upload PSC ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: Switchfin-PSC-AutoBleem2
+          path: build_psc_client/Switchfin-PSC-AutoBleem2.zip
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: client
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download PSC ZIP
+        uses: actions/download-artifact@v4
+        with:
+          name: Switchfin-PSC-AutoBleem2
+      - name: Publish PSC release
+        uses: softprops/action-gh-release@v3
+        with:
+          name: Switchfin for PS Classic ${{ github.ref_name }}
+          files: Switchfin-PSC-AutoBleem2.zip
+          fail_on_unmatched_files: true
+          body: |
+            Switchfin for PlayStation Classic, for AutoBleem 2 only.
+
+            Download `Switchfin-PSC-AutoBleem2.zip` and extract it at the root of your AutoBleem 2 USB drive. This creates `Apps/switchfin/`.
+
+            Playback defaults to 720p high (5 Mbps). Optional 1080p settings use software decoding. Press Square during playback for quality, audio, and subtitle settings.
+
+            See the repository README for controls and more information.
