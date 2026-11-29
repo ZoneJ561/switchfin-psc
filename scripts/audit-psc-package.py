@@ -54,4 +54,5 @@ with zipfile.ZipFile(archive_path) as archive:
     if os.environ.get("GITHUB_REF_NAME", "").endswith("-psc"):
         assert os.environ["GITHUB_REF_NAME"] == f"v{version_match.group(1)}", "Tag and app version differ"
     assert "private console" not in readme.lower() and "test checklist" not in readme.lower()
+    assert "## Install" not in readme and "Extract it at the root" not in readme
     print(f"PSC package audit passed: {len(names)} files, no user data paths or credentials")

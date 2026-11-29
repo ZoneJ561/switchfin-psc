@@ -2,11 +2,7 @@
 Ported By God1yNigga on Instagram
 Support: https://venmo.com/u/godlynigga
 
-Switchfin for PS Classic is a Jellyfin client for the PlayStation Classic. It runs from an AutoBleem 2 USB drive and uses the original PlayStation Classic controller.
-
-## Install
-
-Download `Switchfin-PSC-AutoBleem2.zip` from https://github.com/ZoneJ561/switchfin-psc/releases/latest. Extract it at the root of the AutoBleem 2 USB drive so the app is at `Apps/switchfin/`. Safely eject the drive, connect it to the console, and launch Switchfin from AutoBleem's Apps menu. A Jellyfin server and network connection are required.
+Switchfin for PS Classic is a Jellyfin client for the PlayStation Classic. It uses the original PlayStation Classic controller. Connect to your Jellyfin server after launching the app.
 
 ## Controls
 
