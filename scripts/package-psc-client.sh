@@ -14,7 +14,7 @@ cp "$root/resources/icon/psc-icon.jpg" "$stage/icon.jpg"
 mkdir -p "$stage/resources"
 cp -a "$root/resources/." "$stage/resources/"
 cp "$root/resources/icon/psc-icon.png" "$stage/resources/icon/icon.png"
-cp "$root/docs/TESTING_CLIENT_PSC.md" "$stage/readme.txt"
+cp "$root/docs/README_CLIENT_PSC.md" "$stage/readme.txt"
 cp "$root/LICENSE" "$stage/LICENSE"
 for library in "$prefix"/lib/*.so*; do
     test -f "$library" || continue

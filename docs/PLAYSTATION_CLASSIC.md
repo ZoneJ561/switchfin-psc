@@ -1,15 +1,20 @@
-# PlayStation Classic bring-up
+# PlayStation Classic development
 
-This branch currently builds an **SDL2/OpenGL ES 2 diagnostic**, not the Switchfin client. Do not distribute it as a media player.
+The PlayStation Classic client targets AutoBleem 2 and its 32-bit ARM hard-float toolchain (`armv8-sony-linux-gnueabihf`). AutoBleem provides SDL2, EGL, and GLESv2. The package includes the PSC media libraries and app resources but uses AutoBleem's shared SDL2.
 
-The PSC ABI is 32-bit ARM hard-float (`armv8-sony-linux-gnueabihf`). AutoBleem's build image supplies the cross compiler, sysroot, SDL2, EGL, GLESv2 and binary checks. The PSC SDL2 library is shared with AutoBleem and must not be bundled. Sources: [AutoBleem build environment](https://github.com/autobleem2/autobleem-build) and [App authoring guide](https://github.com/autobleem2/autobleem-main/blob/master/docs/authors/apps.md).
+## Build
 
-On a Linux host with Docker, mount this checkout into `ghcr.io/autobleem2/autobleem-build:develop`, then run `scripts/build-psc.sh probe` for the validated diagnostic. The client target is configured with:
+Clone this fork with submodules, then use the [AutoBleem build environment](https://github.com/autobleem2/autobleem-build) to run:
 
 ```sh
-cmake -S . -B build_psc -DPLATFORM_PSC=ON -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/psc.cmake
+bash scripts/build-psc.sh client
+bash scripts/package-psc-client.sh
 ```
 
-The client target still needs its media dependencies built. The probe opens a 1280×720 fullscreen SDL window, requests an ES 2 context, prints GL vendor/renderer/version and controller input to stderr, and exits after 30 seconds or the gamepad B button. AutoBleem's Reset button and held Start+Select return to the launcher when the app uses `VirtualPad=true`.
+The package is written to `build_psc_client/Switchfin-PSC-AutoBleem2.zip`. Extract it at the root of an AutoBleem 2 USB drive. The separate diagnostic target is built with `bash scripts/build-psc.sh probe`.
 
-The full port still requires Borealis PSC support, a working controller-only text input path, MPV/FFmpeg cross builds, Jellyfin transcoding defaults, packaging, and console tests. Do not interpret a diagnostic build as proof that video playback works.
+## Upstream changes and releases
+
+Bring changes from [the original Switchfin repository](https://github.com/dragonflylee/switchfin) into this fork, resolve any PSC conflicts, build the client, and verify it on the console. Publish a new release from this fork with a version tag newer than the installed app and an asset named exactly `Switchfin-PSC-AutoBleem2.zip`. The app checks that release on launch. Releases from the upstream repository are not used as PSC updates.
+
+The first PSC release uses version `0.9.7` and tag `v0.9.7-psc`. Future releases should increase the PSC version in `CMakeLists.txt` and use a matching newer tag. The release ZIP contains only the app folder; saved Jellyfin configuration remains on the user's USB drive.

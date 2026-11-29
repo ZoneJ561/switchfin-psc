@@ -161,7 +161,13 @@ void AppVersion::checkUpdate(int delay, bool showUpToDateDialog) {
             auto assets = j.value("assets", nlohmann::json::array());
             if (!assets.is_array() || !std::any_of(assets.begin(), assets.end(), [](const auto& asset) {
                     return asset.value("name", std::string{}) == "Switchfin-PSC-AutoBleem2.zip";
-                })) return;
+                })) {
+                brls::Logger::info("No PSC ZIP in the latest fork release");
+                if (showUpToDateDialog) brls::sync([]() {
+                    Dialog::show("No AutoBleem 2 update is available from this fork yet.");
+                });
+                return;
+            }
 #endif
             std::string latest_ver = j.at("tag_name").get<std::string>();
             if (!needUpdate(latest_ver)) {
@@ -213,6 +219,15 @@ void AppVersion::checkUpdate(int delay, bool showUpToDateDialog) {
             });
         } catch (const std::exception& ex) {
             brls::Logger::error("checkUpdate failed: {}", ex.what());
+#ifdef __PSC__
+            if (showUpToDateDialog) {
+                const bool noRelease = std::string(ex.what()).find("http status 404") != std::string::npos;
+                brls::sync([noRelease]() {
+                    Dialog::show(noRelease ? "No AutoBleem 2 release is available from this fork yet."
+                                           : "Could not check for updates. Check the network connection and try again.");
+                });
+            }
+#endif
         }
     });
 }
