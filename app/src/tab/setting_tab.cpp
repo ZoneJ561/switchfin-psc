@@ -45,17 +45,8 @@ public:
 #endif
 
         this->labelTitle->setText(AppVersion::getPackageName());
-        this->labelVersion->setText(fmt::format("v{}-{} ({})", AppVersion::getVersion(), AppVersion::getCommit(),
-#if defined(BOREALIS_USE_D3D11)
-            "D3D11"
-#elif defined(BOREALIS_USE_DEKO3D)
-            "Deko3D"
-#elif defined(BOREALIS_USE_GXM)
-            "GXM"
-#else
-            "OpenGL"
-#endif
-            ));
+        this->labelVersion->setText(fmt::format(
+            "v{}-{} ({})", AppVersion::getVersion(), AppVersion::getCommit(), renderAPIName()));
         this->labelGithub->setText("https://github.com/" + AppVersion::git_repo);
         this->btnGithub->registerClickAction([this](...) {
             std::string url = this->labelGithub->getFullText();
@@ -76,6 +67,18 @@ public:
 
 private:
     BRLS_BIND(brls::Label, labelBrief, "setting/about/brief");
+    static std::string renderAPIName() {
+#if defined(BOREALIS_USE_DEKO3D)
+        return "Deko3D";
+#elif defined(BOREALIS_USE_GXM)
+        return "GXM";
+#else
+        auto* render = brls::Application::getPlatform()->getVideoContext()->getRender();
+        return brls::renderAPIName(render ? render->getAPI() : brls::VideoRender::resolveAPI());
+#endif
+    }
+
+private:
     BRLS_BIND(brls::Label, labelTitle, "setting/about/title");
     BRLS_BIND(brls::Label, labelVersion, "setting/about/version");
     BRLS_BIND(brls::Label, labelGithub, "setting/about/github");
@@ -161,8 +164,8 @@ void SettingTab::onCreate() {
     btnHWDEC->init("main/setting/playback/hwdec"_i18n, MPVCore::HARDWARE_DEC, [&conf](bool value) {
         if (MPVCore::HARDWARE_DEC == value) return;
         MPVCore::HARDWARE_DEC = value;
-        MPVCore::instance().restart();
         conf.setItem(AppConfig::PLAYER_HWDEC, value);
+        MPVCore::instance().restart();
     });
 
 #if defined(ANDROID)
@@ -182,22 +185,15 @@ void SettingTab::onCreate() {
     btnQuality->init("main/setting/playback/low_quality"_i18n, MPVCore::LOW_QUALITY, [&conf](bool value) {
         if (MPVCore::LOW_QUALITY == value) return;
         MPVCore::LOW_QUALITY = value;
-        MPVCore::instance().restart();
         conf.setItem(AppConfig::PLAYER_LOW_QUALITY, value);
+        MPVCore::instance().restart();
     });
 
     btnLatencyHacks->init("main/setting/playback/latency_hacks"_i18n, MPVCore::LATENCY_HACKS, [&conf](bool value) {
         if (MPVCore::LATENCY_HACKS == value) return;
         MPVCore::LATENCY_HACKS = value;
-        MPVCore::instance().restart();
         conf.setItem(AppConfig::PLAYER_LATENCY_HACKS, value);
-    });
-
-    btnSubFallback->init("main/setting/playback/subs_fallback"_i18n, MPVCore::SUBS_FALLBACK, [&conf](bool value) {
-        if (MPVCore::SUBS_FALLBACK == value) return;
-        MPVCore::SUBS_FALLBACK = value;
         MPVCore::instance().restart();
-        conf.setItem(AppConfig::PLAYER_SUBS_FALLBACK, value);
     });
 
     btnDirectPlay->init("main/setting/playback/force_directplay"_i18n, MPVCore::FORCE_DIRECTPLAY, [&conf](bool value) {
@@ -264,8 +260,8 @@ void SettingTab::onCreate() {
         });
 
     selectorVSync->init("main/setting/ui/vsync"_i18n, {"hints/off"_i18n, "hints/on"_i18n, "1/2", "1/3", "1/4"},
-        VideoContext::swapInterval, [&conf](int selected) {
-            if (selected == VideoContext::swapInterval) return;
+        brls::VideoContext::swapInterval, [&conf](int selected) {
+            if (selected == brls::VideoContext::swapInterval) return;
             brls::Application::setSwapInterval(selected);
             conf.setItem(AppConfig::SWAP_INTERVAL, selected);
         });
@@ -338,7 +334,7 @@ void SettingTab::onCreate() {
 #if (defined(__APPLE__) || defined(__linux__) || defined(_WIN32)) && !defined(ANDROID) && !defined(TRIMUI)
     btnFullscreen->init(
         "main/setting/others/fullscreen"_i18n, conf.getItem(AppConfig::FULLSCREEN, false), [](bool value) {
-            VideoContext::FULLSCREEN = value;
+            brls::VideoContext::FULLSCREEN = value;
             AppConfig::instance().setItem(AppConfig::FULLSCREEN, value);
             brls::Application::getPlatform()->getVideoContext()->fullScreen(value);
         });
@@ -392,6 +388,8 @@ void SettingTab::onCreate() {
             "Français",
             "Español",
             "Português",
+            "Italiano",
+            "Polski",
             "Czech",
             "Українська",
             "Türkçe",
@@ -435,6 +433,12 @@ void SettingTab::onCreate() {
             HTTP::TIMEOUT = timeoutOption.values[selected];
             AppConfig::instance().setItem(AppConfig::REQUEST_TIMEOUT, HTTP::TIMEOUT);
         });
+
+    btnTls->init("main/setting/network/tls"_i18n, HTTP::TLS_VERIFY, [](bool value) {
+        HTTP::TLS_VERIFY = value;
+        AppConfig::instance().setItem(AppConfig::TLS_VERIFY, value);
+        MPVCore::instance().setTlsVerify(value);
+    });
 
     btnProxy->init("main/setting/network/proxy"_i18n, HTTP::PROXY_STATUS, [this](bool value) {
         inputProxy->setVisibility(value ? brls::Visibility::VISIBLE : brls::Visibility::GONE);

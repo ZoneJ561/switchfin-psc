@@ -207,7 +207,11 @@
       "connect": "Connect",
       "delete": "Confirm to delete?",
       "sigin_to": "Sign In to  {}",
-      "signin": "Sign In"
+      "signin": "Sign In",
+      "discover": "Find servers on LAN",
+      "discovering": "Searching for Jellyfin servers…",
+      "discover_empty": "No servers found. Check that Jellyfin is running and discovery is enabled.",
+      "discover_found": "Found {} server(s)"
     },
     "playback": {
       "header": "Playback",
@@ -215,7 +219,6 @@
       "low_quality": "Low quality decoding (with less CPU usage)",
       "latency_hacks": "Low latency video timing (may cause dropped frames)",
       "in_memory_cache": "Inmemory cache",
-      "subs_fallback": "Autoload subtitles",
       "vo": "Video output",
       "hwdec": "Hardware decode",
       "force_directplay": "Force direct play",
@@ -258,6 +261,7 @@
       "header": "Network",
       "threads": "Number of image loading threads",
       "timeout": "Request timeout (ms)",
+      "tls": "Verify TLS Certificate",
       "proxy": "Proxy Setting",
       "host": "Host"
     },
@@ -332,6 +336,15 @@
     "hint4": "Optional: Using provided Switchfin NSP forwarder",
     "hint_nsp": "Click  to install NSP forwarder",
     "hint_confirm": "Installing NSP forwarder may result in a ban\nPlease confirm again",
-    "hint_right": "The pictures are from the Internet, and the copyright belongs to Nintendo Co., Ltd"
+    "hint_right": "The pictures are from the Internet, and the copyright belongs to Nintendo Co., Ltd",
+    "install_failed": "Failed to install the forwarder",
+    "install_missing_nsp": "Forwarder package is missing from this build",
+    "install_parse_failed": "Forwarder package is corrupted",
+    "install_open_storage": "Failed to open storage, make sure the SD card is inserted",
+    "install_write_nca": "Failed to write content, storage may be full",
+    "install_read_cnmt": "Failed to read forwarder metadata",
+    "install_meta_db": "Failed to register forwarder metadata",
+    "install_app_record": "Failed to register the forwarder application",
+    "install_am_unavailable": "Failed to open the application manager"
   }
 }

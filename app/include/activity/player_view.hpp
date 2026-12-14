@@ -45,17 +45,20 @@ private:
 
     // Playinfo
     std::string itemId;
-    std::string sourceId;
+    std::string requestedSourceId;
+    std::string liveStreamId;
     /// @brief DirectPlay, Transcode
     std::string playMethod;
     std::string playSessionId;
     jellyfin::Source stream;
+    std::vector<jellyfin::MediaChapter> chapters;
     std::vector<jellyfin::Episode> episodes;
 
     MPVEvent::Subscription eventSubscribeID;
     brls::VoidEvent::Subscription exitSubscribeID;
     brls::Event<int>::Subscription playSubscribeID;
     brls::VoidEvent::Subscription settingSubscribeID;
+    brls::Event<int>::Subscription chapterSelectSubscribeID;
     MPVCustomEvent::Subscription customEventSubscribeID;
     VideoView* view = nullptr;
 };

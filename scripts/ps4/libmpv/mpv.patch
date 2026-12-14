@@ -1,117 +1,3 @@
-diff --git a/audio/decode/ad_spdif.c b/audio/decode/ad_spdif.c
-index decd97206d..b15cf11e45 100644
---- a/audio/decode/ad_spdif.c
-+++ b/audio/decode/ad_spdif.c
-@@ -53,7 +53,11 @@ struct spdifContext {
-     struct mp_decoder public;
- };
- 
-+#if LIBAVFORMAT_VERSION_MAJOR < 61
- static int write_packet(void *p, uint8_t *buf, int buf_size)
-+#else
-+static int write_packet(void *p, const uint8_t *buf, int buf_size)
-+#endif
- {
-     struct spdifContext *ctx = p;
- 
-diff --git a/demux/demux.c b/demux/demux.c
-index 3ed519318f..24ec83c9dc 100644
---- a/demux/demux.c
-+++ b/demux/demux.c
-@@ -68,6 +68,7 @@ extern const demuxer_desc_t demuxer_desc_null;
- extern const demuxer_desc_t demuxer_desc_timeline;
- 
- static const demuxer_desc_t *const demuxer_list[] = {
-+    &demuxer_desc_lavf,
-     &demuxer_desc_disc,
-     &demuxer_desc_edl,
-     &demuxer_desc_cue,
-@@ -77,7 +78,6 @@ static const demuxer_desc_t *const demuxer_list[] = {
- #if HAVE_LIBARCHIVE
-     &demuxer_desc_libarchive,
- #endif
--    &demuxer_desc_lavf,
-     &demuxer_desc_mf,
-     &demuxer_desc_playlist,
-     &demuxer_desc_null,
-diff --git a/demux/demux_lavf.c b/demux/demux_lavf.c
-index 166bc8f908..1b1f7a43d7 100644
---- a/demux/demux_lavf.c
-+++ b/demux/demux_lavf.c
-@@ -115,7 +115,7 @@ const struct m_sub_options demux_lavf_conf = {
-     },
-     .size = sizeof(struct demux_lavf_opts),
-     .defaults = &(const struct demux_lavf_opts){
--        .probeinfo = -1,
-+        .probeinfo = 1,
-         .allow_mimetype = true,
-         .hacks = true,
-         // AVPROBE_SCORE_MAX/4 + 1 is the "recommended" limit. Below that, the
-diff --git a/filters/f_lavfi.c b/filters/f_lavfi.c
-index 597cf91fc0..c0596d32eb 100644
---- a/filters/f_lavfi.c
-+++ b/filters/f_lavfi.c
-@@ -1024,7 +1024,11 @@ static const char *get_avopt_type_name(enum AVOptionType type)
-     case AV_OPT_TYPE_VIDEO_RATE:        return "fps";
-     case AV_OPT_TYPE_DURATION:          return "duration";
-     case AV_OPT_TYPE_COLOR:             return "color";
-+#if LIBAVUTIL_VERSION_MAJOR < 59
-     case AV_OPT_TYPE_CHANNEL_LAYOUT:    return "channellayout";
-+#else
-+    case AV_OPT_TYPE_CHLAYOUT:          return "channellayout";
-+#endif
-     case AV_OPT_TYPE_BOOL:              return "bool";
-     case AV_OPT_TYPE_CONST: // fallthrough
-     default:
-diff --git a/filters/f_swresample.c b/filters/f_swresample.c
-index fb1ef05194..09148b5f88 100644
---- a/filters/f_swresample.c
-+++ b/filters/f_swresample.c
-@@ -23,6 +23,7 @@
- #include <libswresample/swresample.h>
- 
- #include "audio/aframe.h"
-+#include "audio/chmap_avchannel.h"
- #include "audio/fmt-conversion.h"
- #include "audio/format.h"
- #include "common/common.h"
-@@ -269,14 +270,28 @@ static bool configure_lavrr(struct priv *p, bool verbose)
- 
-     out_ch_layout = fudge_layout_conversion(p, in_ch_layout, out_ch_layout);
- 
-+#if HAVE_AV_CHANNEL_LAYOUT
-     // Real conversion; output is input to avrctx_out.
-+    AVChannelLayout in_layout, out_layout;
-+    mp_chmap_to_av_layout(&in_layout, &in_lavc);
-+    mp_chmap_to_av_layout(&out_layout, &out_lavc);
-+    av_opt_set_chlayout(p->avrctx, "in_chlayout",  &in_layout, 0);
-+    av_opt_set_chlayout(p->avrctx, "out_chlayout", &out_layout, 0);
-+#else
-     av_opt_set_int(p->avrctx, "in_channel_layout",  in_ch_layout, 0);
-     av_opt_set_int(p->avrctx, "out_channel_layout", out_ch_layout, 0);
-+#endif
-     av_opt_set_int(p->avrctx, "in_sample_rate",     p->in_rate, 0);
-     av_opt_set_int(p->avrctx, "out_sample_rate",    p->out_rate, 0);
-     av_opt_set_int(p->avrctx, "in_sample_fmt",      in_samplefmt, 0);
-     av_opt_set_int(p->avrctx, "out_sample_fmt",     out_samplefmtp, 0);
- 
-+#if HAVE_AV_CHANNEL_LAYOUT
-+    AVChannelLayout fake_layout;
-+    av_channel_layout_default(&fake_layout, map_out.num);
-+    av_opt_set_chlayout(p->avrctx_out, "in_chlayout", &fake_layout, 0);
-+    av_opt_set_chlayout(p->avrctx_out, "out_chlayout", &fake_layout, 0);
-+#else
-     // Just needs the correct number of channels for deplanarization.
-     struct mp_chmap fake_chmap;
-     mp_chmap_set_unknown(&fake_chmap, map_out.num);
-@@ -285,6 +300,7 @@ static bool configure_lavrr(struct priv *p, bool verbose)
-         goto error;
-     av_opt_set_int(p->avrctx_out, "in_channel_layout",  fake_out_ch_layout, 0);
-     av_opt_set_int(p->avrctx_out, "out_channel_layout", fake_out_ch_layout, 0);
-+#endif
- 
-     av_opt_set_int(p->avrctx_out, "in_sample_fmt",      out_samplefmtp, 0);
-     av_opt_set_int(p->avrctx_out, "out_sample_fmt",     out_samplefmt, 0);
 diff --git a/osdep/timer-linux.c b/osdep/timer-linux.c
 index 281a6013f3..66a3bdb16a 100644
 --- a/osdep/timer-linux.c
@@ -355,7 +241,7 @@ index 00fbc4914f..2066abafa6 100644
  void mpgl_osd_draw_finish(struct mpgl_osd *ctx, int index,
                            struct gl_shader_cache *sc, struct ra_fbo fbo);
 diff --git a/video/out/gpu/video.c b/video/out/gpu/video.c
-index 4233f14336..70f3ae14bc 100644
+index 4233f14336..2dc620d1b1 100644
 --- a/video/out/gpu/video.c
 +++ b/video/out/gpu/video.c
 @@ -2917,21 +2917,23 @@ static void pass_draw_osd(struct gl_video *p, int osd_flags, int frame_flags,
@@ -395,8 +281,35 @@ index 4233f14336..70f3ae14bc 100644
      }
  
      timer_pool_stop(p->osd_timer);
+@@ -3769,6 +3771,26 @@ static void check_gl_features(struct gl_video *p)
+     bool have_ssbo = ra->caps & RA_CAP_BUF_RW;
+     bool have_fragcoord = ra->caps & RA_CAP_FRAGCOORD;
+ 
++#ifdef __PS4__
++    // Piglet cannot compile GLSL at runtime, so every shader must be in the
++    // precompiled table. Options that change the generated shader (scaler,
++    // linear light, deband, dither, CMS) would produce uncached hashes; pin
++    // them to defaults. 4K -> display downscaling is the common case.
++    p->opts.scaler[SCALER_SCALE].kernel.name = "bilinear";
++    p->opts.scaler[SCALER_DSCALE] = gl_video_opts_def.scaler[SCALER_DSCALE];
++    p->opts.scaler[SCALER_CSCALE].kernel.name = "bilinear";
++    p->opts.linear_downscaling = false;
++    p->opts.linear_upscaling = false;
++    p->opts.sigmoid_upscaling = false;
++    p->opts.deband = false;
++    p->opts.dither_algo = DITHER_NONE;
++    p->opts.target_prim = MP_CSP_PRIM_AUTO;
++    p->opts.target_trc = MP_CSP_TRC_AUTO;
++    p->opts.tone_map.compute_peak = -1;
++    p->use_lut_3d = false;
++    MP_VERBOSE(p, "PS4: shader options restricted to the precompiled set.\n");
++#endif
++
+     const char *auto_fbo_fmts[] = {"rgba16f", "rgba16hf", "rgba16",
+                                    "rgb10_a2", "rgba8", 0};
+     const char *user_fbo_fmts[] = {p->opts.fbo_format, 0};
 diff --git a/video/out/opengl/ra_gl.c b/video/out/opengl/ra_gl.c
-index f535f1f13d..5646b7efcb 100644
+index f535f1f13d..dd0746fc66 100644
 --- a/video/out/opengl/ra_gl.c
 +++ b/video/out/opengl/ra_gl.c
 @@ -6,6 +6,10 @@
@@ -410,7 +323,7 @@ index f535f1f13d..5646b7efcb 100644
  // For ra.priv
  struct ra_gl {
      GL *gl;
-@@ -749,13 +753,45 @@ static void compile_attach_shader(struct ra *ra, GLuint program,
+@@ -749,13 +753,52 @@ static void compile_attach_shader(struct ra *ra, GLuint program,
      GL *gl = ra_gl_get(ra);
  
      GLuint shader = gl->CreateShader(type);
@@ -428,7 +341,14 @@ index f535f1f13d..5646b7efcb 100644
 +            MP_VERBOSE(ra, "compile_attach_shader: precompiled shader found, using it\n");
 +            glShaderBinary(1, &shader, 0, (const void *) shader_bin->src, shader_bin->size);
 +        } else {
-+            MP_VERBOSE(ra, "compile_attach_shader: precompiled shader not found\n");
++            // Piglet cannot compile GLSL at runtime; fail instead of drawing
++            // the blue error frame with no log clue.
++            MP_ERR(ra, "compile_attach_shader: no precompiled %s shader for "
++                   "sha %s; Piglet cannot compile GLSL at runtime\n",
++                   shader_typestr(type), hashstr);
++            gl->DeleteShader(shader);
++            *ok = false;
++            return;
 +        }
 +    } else {
 +        gl->ShaderSource(shader, 1, &source, NULL);

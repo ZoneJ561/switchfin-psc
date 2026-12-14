@@ -207,14 +207,18 @@
       "connect": "Verbinden",
       "delete": "Bist du sicher, dass du diesen Server löschen willst?",
       "sigin_to": "In {} anmelden",
-      "signin": "Anmelden"
+      "signin": "Anmelden",
+      "discover": "Server im LAN suchen",
+      "discovering": "Suche nach Jellyfin-Servern…",
+      "discover_empty": "Keine Server gefunden. Prüfe, ob Jellyfin läuft und die Erkennung aktiviert ist.",
+      "discover_found": "{} Server gefunden"
     },
     "playback": {
       "header": "Wiedergabe",
       "bottom_bar": "Zeige unteren Fortschrittsbalken",
       "low_quality": "Dekodierung in geringer Qualität (weniger CPU-Last)",
+      "latency_hacks": "Video-Timing mit niedriger Latenz (kann zu verworfenen Frames führen)",
       "in_memory_cache": "Arbeitsspeicher-Cache",
-      "subs_fallback": "Untertitel automatisch laden",
       "vo": "Videoausgabe",
       "hwdec": "Hardwaredekodierung",
       "force_directplay": "Direct Play erzwingen",
@@ -257,6 +261,7 @@
       "header": "Netzwerk",
       "threads": "Anzahl an Bildladethreads",
       "timeout": "Maximale Anfragedauer (ms)",
+      "tls": "TLS-Zertifikat prüfen",
       "proxy": "Proxy-Einstellung",
       "host": "Host"
     },
@@ -331,6 +336,15 @@
     "hint4": "Optional: Verwende den bereitgestellten Switchfin NSP forwarder",
     "hint_nsp": "Drücke  um den NSP forwarder zu installieren",
     "hint_confirm": "NSP forwarder zu installieren kann zu einem Ban von Nintendo führen\nBitte erneut bestätigen",
-    "hint_right": "Die Bilder sind vom Internet und gehören Nintendo Co., Ltd"
+    "hint_right": "Die Bilder sind vom Internet und gehören Nintendo Co., Ltd",
+    "install_failed": "Installation des Forwarders fehlgeschlagen",
+    "install_missing_nsp": "Forwarder-Paket fehlt in diesem Build",
+    "install_parse_failed": "Forwarder-Paket ist beschädigt",
+    "install_open_storage": "Speicher konnte nicht geöffnet werden, bitte sicherstellen, dass die SD-Karte eingelegt ist",
+    "install_write_nca": "Inhalt konnte nicht geschrieben werden, Speicher ist möglicherweise voll",
+    "install_read_cnmt": "Forwarder-Metadaten konnten nicht gelesen werden",
+    "install_meta_db": "Forwarder-Metadaten konnten nicht registriert werden",
+    "install_app_record": "Forwarder-Anwendung konnte nicht registriert werden",
+    "install_am_unavailable": "Anwendungsmanager konnte nicht geöffnet werden"
   }
 }

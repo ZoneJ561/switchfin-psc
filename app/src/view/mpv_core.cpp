@@ -5,7 +5,8 @@
 #include "view/mpv_core.hpp"
 #include "api/http.hpp"
 #include "utils/config.hpp"
-#include "utils/misc.hpp"
+#include <borealis/core/assets.hpp>
+#include <cstring>
 #include <fmt/ranges.h>
 
 static inline void check_error(int status) {
@@ -34,15 +35,15 @@ static void redact_psc_log(std::string& value) {
 #endif
 
 #ifndef MPV_SW_RENDER
-#ifdef BOREALIS_USE_D3D11
-#include <borealis/platforms/driver/d3d11.hpp>
-extern std::unique_ptr<brls::D3D11Context> D3D11_CONTEXT;
-#elif defined(BOREALIS_USE_DEKO3D)
+#if defined(BOREALIS_USE_DEKO3D)
 #include <borealis/platforms/switch/switch_video.hpp>
 #elif defined(BOREALIS_USE_GXM)
 #include <borealis/platforms/psv/psv_video.hpp>
 #include <borealis/extern/nanovg/nanovg_gxm.h>
 #else
+#ifdef BOREALIS_USE_D3D11
+#include <borealis/platforms/driver/d3d11.hpp>
+#endif
 #ifdef __SDL2__
 #include <SDL2/SDL.h>
 #ifdef __PSC__
@@ -239,11 +240,14 @@ void MPVCore::init() {
     mpv_set_option_string(mpv, "ytdl", "no");
     mpv_set_option_string(mpv, "referrer", conf.getUrl().c_str());
     mpv_set_option_string(mpv, "user-agent", HTTP::USER_AGENT.c_str());
+    mpv_set_option_string(mpv, "tls-verify", HTTP::TLS_VERIFY ? "yes" : "no");
+#if defined(__SWITCH__) || defined(__PSV__) || defined(__PS4__) || defined(TRIMUI)
+    mpv_set_option_string(mpv, "tls-ca-file", BRLS_ASSET("cacert.pem"));
+#endif
     mpv_set_option_string(mpv, "osd-level", "0");
     mpv_set_option_string(mpv, "video-timing-offset", "0");  // 60fps
     mpv_set_option_string(mpv, "video-latency-hacks", MPVCore::LATENCY_HACKS ? "yes" : "no");
     mpv_set_option_string(mpv, "reset-on-next-file", "speed,pause");
-    mpv_set_option_string(mpv, "subs-fallback", SUBS_FALLBACK ? "yes" : "no");
     mpv_set_option_string(mpv, "vo", MPVCore::VO.c_str());
 #if defined(__PS4__) || defined(__PSV__) || defined(TRIMUI) || defined(__PSC__)
     mpv_set_option_string(mpv, "audio-channels", "stereo");
@@ -361,16 +365,6 @@ void MPVCore::init() {
         {MPV_RENDER_PARAM_API_TYPE, const_cast<char *>(MPV_RENDER_API_TYPE_SW)},
         {MPV_RENDER_PARAM_INVALID, nullptr},
     };
-#elif defined(BOREALIS_USE_D3D11)
-    mpv_d3d11_init_params init_params{.device = D3D11_CONTEXT->getDevice()};
-    mpv_render_param params[] = {
-        {MPV_RENDER_PARAM_API_TYPE, const_cast<char *>(MPV_RENDER_API_TYPE_D3D11)},
-        {MPV_RENDER_PARAM_D3D11_INIT_PARAMS, &init_params},
-#if MPV_CLIENT_API_VERSION >= MPV_MAKE_VERSION(2, 7)
-        {MPV_RENDER_PARAM_RENDERER, const_cast<char *>(renderer)},
-#endif
-        {MPV_RENDER_PARAM_INVALID, nullptr},
-    };
 #elif defined(BOREALIS_USE_DEKO3D)
     auto videoContext = dynamic_cast<brls::SwitchVideoContext *>(brls::Application::getPlatform()->getVideoContext());
     mpv_deko3d_init_params deko_init_params{videoContext->getDeko3dDevice()};
@@ -420,8 +414,12 @@ void MPVCore::init() {
         mpv_fbo.h = texture_height;
     }
 #else
+    auto *videoRender = brls::Application::getPlatform()->getVideoContext()->getRender();
+    const brls::RenderAPI api = videoRender ? videoRender->getAPI() : brls::RenderAPI::AUTO;
+    mpv_render_param *params = nullptr;
+#ifdef BOREALIS_USE_OPENGL
     mpv_opengl_init_params gl_init_params{get_proc_address, nullptr};
-    mpv_render_param params[] = {
+    mpv_render_param opengl_init[] = {
         {MPV_RENDER_PARAM_API_TYPE, const_cast<char *>(MPV_RENDER_API_TYPE_OPENGL)},
         {MPV_RENDER_PARAM_OPENGL_INIT_PARAMS, &gl_init_params},
 #if defined(GLFW_EXPOSE_NATIVE_X11)
@@ -435,6 +433,34 @@ void MPVCore::init() {
 #endif
         {MPV_RENDER_PARAM_INVALID, nullptr},
     };
+    if (api == brls::RenderAPI::OPENGL) {
+        glGetIntegerv(GL_FRAMEBUFFER_BINDING, &default_framebuffer);
+        glBindFramebuffer(GL_FRAMEBUFFER, default_framebuffer);
+        opengl_fbo.fbo = default_framebuffer;
+        mpv_params     = opengl_params;
+        params         = opengl_init;
+    }
+#endif
+#ifdef BOREALIS_USE_D3D11
+    mpv_d3d11_init_params d3d11_init{nullptr};
+    mpv_render_param d3d11_init_params[] = {
+        {MPV_RENDER_PARAM_API_TYPE, const_cast<char *>(MPV_RENDER_API_TYPE_D3D11)},
+        {MPV_RENDER_PARAM_D3D11_INIT_PARAMS, &d3d11_init},
+#if MPV_CLIENT_API_VERSION >= MPV_MAKE_VERSION(2, 7)
+        {MPV_RENDER_PARAM_RENDERER, const_cast<char *>(renderer)},
+#endif
+        {MPV_RENDER_PARAM_INVALID, nullptr},
+    };
+    if (api == brls::RenderAPI::D3D11) {
+        d3d11_init.device = dynamic_cast<brls::D3D11Render *>(videoRender)->getDevice();
+        params         = d3d11_init_params;
+        mpv_params     = d3d11_params;
+    }
+#endif
+    if (!params || !mpv_params) {
+        mpv_terminate_destroy(mpv);
+        brls::fatal("no compatible mpv render backend in this build");
+    }
 #endif
 
 #ifndef ANDROID
@@ -442,9 +468,6 @@ void MPVCore::init() {
         mpv_terminate_destroy(mpv);
         brls::fatal("failed to initialize mpv context");
     }
-#endif
-#ifdef BOREALIS_USE_D3D11
-    misc::initCrashDump();
 #endif
     brls::Logger::info("version: {} ffmpeg {}", getString("mpv-version"), getString("ffmpeg-version"));
 
@@ -478,11 +501,9 @@ void MPVCore::init() {
     sizeSubscription = brls::Application::getWindowSizeChangedEvent()->subscribe([this]() {
         // Docking/undocking the Switch swaps the framebuffer between 1280x720
         // and 1920x1080 while the borealis layout stays in 1280x720 points, so
-        // the rect guard in draw() never fires; refresh mpv_fbo.w/h (pixels)
-        // from the new Application::windowWidth/Height here.
+        // the rect guard in draw() never fires; refresh the FBO size here.
         setFrameSize(this->rect);
     });
-
 #ifdef __PSC__
     pscPresentSubscription = brls::Application::getRunLoopEvent()->subscribe([this]() {
         if (pscPresentPending && mpv_context) {
@@ -492,12 +513,6 @@ void MPVCore::init() {
     });
 #endif
 
-#if defined(BOREALIS_USE_OPENGL) && !defined(MPV_SW_RENDER)
-    // Get default framebuffer
-    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &default_framebuffer);
-    glBindFramebuffer(GL_FRAMEBUFFER, default_framebuffer);
-    mpv_fbo.fbo = default_framebuffer;
-#endif
 }
 
 void MPVCore::clean() {
@@ -526,16 +541,20 @@ void MPVCore::clean() {
         this->mpv = nullptr;
     }
 #ifdef BOREALIS_USE_D3D11
-    // mpv 销毁时会对共享的 device context 调用 ClearState()，清空 render target 与 viewport。
-    // 重新绑定 render target，并恢复 viewport（否则要等窗口 resize 才恢复）。
-    D3D11_CONTEXT->beginFrame();
-    ID3D11DeviceContext *ctx = nullptr;
-    D3D11_CONTEXT->getDevice()->GetImmediateContext(&ctx);
-    if (ctx) {
-        D3D11_VIEWPORT vp = {0, 0, (float)brls::Application::windowWidth,
-            (float)brls::Application::windowHeight, 0, 1};
-        ctx->RSSetViewports(1, &vp);
-        ctx->Release();
+    auto *videoRender = brls::Application::getPlatform()->getVideoContext()->getRender();
+    if (videoRender && videoRender->getAPI() == brls::RenderAPI::D3D11) {
+        auto *d3dRender = dynamic_cast<brls::D3D11Render *>(videoRender);
+        // mpv 销毁时会对共享的 device context 调用 ClearState()，清空 render target 与 viewport。
+        // 重新绑定 render target，并恢复 viewport（否则要等窗口 resize 才恢复）。
+        d3dRender->beginFrame();
+        ID3D11DeviceContext *ctx = nullptr;
+        d3dRender->getDevice()->GetImmediateContext(&ctx);
+        if (ctx) {
+            D3D11_VIEWPORT vp = {0, 0, (float)brls::Application::windowWidth,
+                (float)brls::Application::windowHeight, 0, 1};
+            ctx->RSSetViewports(1, &vp);
+            ctx->Release();
+        }
     }
 #endif
 #ifdef ANDROID
@@ -611,18 +630,18 @@ void MPVCore::setFrameSize(brls::Rect area) {
     sw_size[1] = drawHeight;
     pitch = PIXCEL_SIZE * drawWidth;
 #elif defined(BOREALIS_USE_GXM)
-    // This line will be called between beginFrame() and endFrame() in Application::frame(),
-    // but mpvRenderContextRender(...) will call functions similar to beginFrame() and endFrame() to draw content to FBO,
-    // and that will cause error in GXM, so call in brls::sync to make the mpv drawing calls outside the brls::Application::frame().
     brls::sync([this]() {
         if (!this->mpv_context) return;
         mpv_render_context_render(this->mpv_context, mpv_params);
         mpv_render_context_report_swap(this->mpv_context);
     });
-#elif !defined(BOREALIS_USE_D3D11)
-    // Using default framebuffer
+#elif defined(BOREALIS_USE_DEKO3D)
     this->mpv_fbo.w = brls::Application::windowWidth;
     this->mpv_fbo.h = brls::Application::windowHeight;
+#elif defined(BOREALIS_USE_OPENGL)
+    // Using default framebuffer
+    this->opengl_fbo.w = brls::Application::windowWidth;
+    this->opengl_fbo.h = brls::Application::windowHeight;
 #endif
 }
 
@@ -668,10 +687,9 @@ void MPVCore::draw(brls::Rect area, float alpha) {
     // 只在非透明时绘制视频，可以避免退出页面时视频画面残留
     if (alpha >= 1 && !this->video_stopped) {
 #ifdef BOREALIS_USE_D3D11
-        ID3D11Texture2D *tex = nullptr;
-        auto swapChain = D3D11_CONTEXT->getSwapChain();
-        swapChain->GetBuffer(0, IID_PPV_ARGS(&tex));
-        mpv_fbo.tex = tex;
+        brls::D3D11Render *d3d11Render =
+            dynamic_cast<brls::D3D11Render *>(brls::Application::getPlatform()->getVideoContext()->getRender());
+        if (d3d11Render) d3d11_fbo.tex = d3d11Render->getBackBuffer();
 #elif defined(BOREALIS_USE_DEKO3D)
         static auto videoContext =
             dynamic_cast<brls::SwitchVideoContext *>(brls::Application::getPlatform()->getVideoContext());
@@ -691,8 +709,13 @@ void MPVCore::draw(brls::Rect area, float alpha) {
         pscRenderMaxUs = std::max(pscRenderMaxUs, renderUs);
 #endif
 #ifdef BOREALIS_USE_D3D11
-        tex->Release();
-        D3D11_CONTEXT->beginFrame();
+        if (d3d11Render) d3d11Render->beginFrame();
+#ifdef BOREALIS_USE_OPENGL
+        else {
+            glBindFramebuffer(GL_FRAMEBUFFER, default_framebuffer);
+            glViewport(0, 0, brls::Application::windowWidth, brls::Application::windowHeight);
+        }
+#endif
 #elif defined(BOREALIS_USE_DEKO3D)
         videoContext->queueWaitFence(&doneFence);
 #elif defined(BOREALIS_USE_OPENGL)
@@ -928,7 +951,15 @@ void MPVCore::setSpeed(double value) {
     this->command("set", "speed", speed.c_str());
 }
 
-void MPVCore::enableVO(bool value) { mpv_set_option_string(mpv, "vo", value ? MPVCore::VO.c_str() : "null"); }
+void MPVCore::enableVO(bool value) {
+    if (this->mpv == nullptr) return;
+    mpv_set_property_string(this->mpv, "vo", value ? MPVCore::VO.c_str() : "null");
+}
+
+void MPVCore::setTlsVerify(bool value) {
+    if (this->mpv == nullptr) return;
+    mpv_set_property_string(this->mpv, "tls-verify", value ? "yes" : "no");
+}
 
 void MPVCore::setAspect(const std::string &value) {
     if (value == "auto") {
@@ -977,6 +1008,50 @@ int64_t MPVCore::getInt(const std::string &key, int64_t default_value) {
 
 void MPVCore::setInt(const std::string &key, int64_t value) {
     mpv_set_property_async(mpv, 0, key.c_str(), MPV_FORMAT_INT64, &value);
+}
+
+std::vector<MPVTrackInfo> MPVCore::getTrackList() {
+    std::vector<MPVTrackInfo> tracks;
+    if (!this->mpv) return tracks;
+
+    mpv_node node;
+    if (mpv_get_property(mpv, "track-list", MPV_FORMAT_NODE, &node) < 0) return tracks;
+    if (node.format != MPV_FORMAT_NODE_ARRAY) {
+        mpv_free_node_contents(&node);
+        return tracks;
+    }
+
+    mpv_node_list *array = node.u.list;
+    tracks.reserve(array->num);
+    for (int i = 0; i < array->num; i++) {
+        mpv_node &item = array->values[i];
+        if (item.format != MPV_FORMAT_NODE_MAP) continue;
+
+        auto find = [&item](const char *key) -> mpv_node * {
+            mpv_node_list *fields = item.u.list;
+            for (int n = 0; n < fields->num; n++) {
+                if (strcmp(fields->keys[n], key) == 0) return &fields->values[n];
+            }
+            return nullptr;
+        };
+
+        MPVTrackInfo info;
+        if (auto *v = find("type"); v && v->format == MPV_FORMAT_STRING) {
+            const char *type = v->u.string;
+            if (strcmp(type, "video") == 0) info.type = MPVTrackType::Video;
+            else if (strcmp(type, "audio") == 0) info.type = MPVTrackType::Audio;
+            else if (strcmp(type, "sub") == 0) info.type = MPVTrackType::Subtitle;
+        }
+        if (auto *v = find("id"); v && v->format == MPV_FORMAT_INT64) info.id = v->u.int64;
+        if (auto *v = find("ff-index"); v && v->format == MPV_FORMAT_INT64) info.ffIndex = v->u.int64;
+        if (auto *v = find("lang"); v && v->format == MPV_FORMAT_STRING) info.lang = v->u.string;
+        if (auto *v = find("title"); v && v->format == MPV_FORMAT_STRING) info.title = v->u.string;
+
+        tracks.push_back(std::move(info));
+    }
+
+    mpv_free_node_contents(&node);
+    return tracks;
 }
 
 std::unordered_map<std::string, mpv_node> MPVCore::getNodeMap(const std::string &key) {

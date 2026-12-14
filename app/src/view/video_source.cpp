@@ -38,6 +38,7 @@ public:
         this->setAlignItems(brls::AlignItems::CENTER);
         this->setJustifyContent(brls::JustifyContent::CENTER);
         this->setBackgroundColor(nvgRGBA(0, 0, 0, 180));
+        this->setFocusable(true);
 
         auto* spinner = new brls::ProgressSpinner(brls::ProgressSpinnerSize::LARGE);
         spinner->setWidth(80);
@@ -66,12 +67,14 @@ public:
             },
             jellyfin::apiUserLibrary, AppConfig::instance().getUserId(), query);
     }
+
+    brls::View* getDefaultFocus() override { return this; }
 };
 
 const std::string badgeXML = R"xml(
     <svg version="1.1" xmlns="http://www.w3.org/2000/svg" width="38" height="32" viewBox="0 0 38 32">
-        <rect width="38" height="32" rx="12" fill="#028087" />
-        <text x="18" y="23" font-family="Arial" font-size="22" fill="white" text-anchor="middle">{}</text>
+        <rect width="38" height="32" rx="12" fill="{}" />
+        <text x="18" y="23" font-family="Arial" font-size="22" fill="{}" text-anchor="middle">{}</text>
     </svg>
 )xml";
 
@@ -101,11 +104,11 @@ public:
 
         auto epimage = item.ImageTags.find(jellyfin::imageTypePrimary);
         if (epimage != item.ImageTags.end()) {
-            Image::load(cell->picture, 300, jellyfin::apiPrimaryImage, item.Id,
-                HTTP::encode_form({{ "tag", epimage->second }}));
+            Image::load(
+                cell->picture, 300, jellyfin::apiPrimaryImage, item.Id, HTTP::encode_form({{"tag", epimage->second}}));
         } else if (item.SeriesId.is_string()) {
             Image::load(cell->picture, 300, jellyfin::apiPrimaryImage, item.SeriesId.get<std::string>(),
-                HTTP::encode_form({{ "tag", item.SeriesPrimaryImageTag }}));
+                HTTP::encode_form({{"tag", item.SeriesPrimaryImageTag}}));
         }
 
         if (item.IndexNumber > 0) {
@@ -236,17 +239,16 @@ RecyclingGridItem* VideoDataSource::cellForRow(RecyclingView* recycler, size_t i
 
         auto it = item.ImageTags.find(jellyfin::imageTypeThumb);
         if (it != item.ImageTags.end()) {
-            Image::load(cell->picture, 325, jellyfin::apiThumbImage, item.Id,
-                HTTP::encode_form({{ "tag", it->second }}));
+            Image::load(cell->picture, 325, jellyfin::apiThumbImage, item.Id, HTTP::encode_form({{"tag", it->second}}));
         } else if (item.ParentThumbImageTag.size() > 0) {
             Image::load(cell->picture, 325, jellyfin::apiThumbImage, item.ParentThumbItemId,
-                HTTP::encode_form({{ "tag", item.ParentThumbImageTag }}));
+                HTTP::encode_form({{"tag", item.ParentThumbImageTag}}));
         } else if (item.ParentBackdropImageTags.size() > 0) {
             Image::load(cell->picture, 325, jellyfin::apiBackdropImage, item.ParentBackdropItemId, 0,
-                HTTP::encode_form({{ "tag", item.ParentBackdropImageTags.at(0) }}));
+                HTTP::encode_form({{"tag", item.ParentBackdropImageTags.at(0)}}));
         } else if (item.SeriesId.is_string()) {
             Image::load(cell->picture, 325, jellyfin::apiPrimaryImage, item.SeriesId.get<std::string>(),
-                HTTP::encode_form({{ "tag", item.SeriesPrimaryImageTag }}));
+                HTTP::encode_form({{"tag", item.SeriesPrimaryImageTag}}));
         }
     } else {
         cell->labelTitle->setText(item.Name);
@@ -261,8 +263,8 @@ RecyclingGridItem* VideoDataSource::cellForRow(RecyclingView* recycler, size_t i
 
         auto it = item.ImageTags.find(jellyfin::imageTypePrimary);
         if (it != item.ImageTags.end()) {
-            Image::load(cell->picture, 325, jellyfin::apiPrimaryImage, item.Id,
-                HTTP::encode_form({{ "tag", it->second }}));
+            Image::load(
+                cell->picture, 325, jellyfin::apiPrimaryImage, item.Id, HTTP::encode_form({{"tag", it->second}}));
         }
     }
 
@@ -290,7 +292,9 @@ RecyclingGridItem* VideoDataSource::cellForRow(RecyclingView* recycler, size_t i
         cell->badgeTopRight->setVisibility(brls::Visibility::GONE);
     } else if (item.UserData.UnplayedItemCount > 0) {
         cell->labelRating->setVisibility(brls::Visibility::INVISIBLE);
-        cell->badgeTopRight->setImageFromSVGString(fmt::format(badgeXML, item.UserData.UnplayedItemCount));
+        auto theme = brls::Application::getTheme();
+        cell->badgeTopRight->setImageFromSVGString(fmt::format(badgeXML, misc::colorHex(theme["brls/background"]),
+            misc::colorHex(theme["brls/text"]), item.UserData.UnplayedItemCount));
         cell->badgeTopRight->setVisibility(brls::Visibility::VISIBLE);
     } else {
         cell->labelRating->setVisibility(brls::Visibility::INVISIBLE);

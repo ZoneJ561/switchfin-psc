@@ -10,15 +10,17 @@
 #include <utils/event.hpp>
 #ifdef MPV_SW_RENDER
 #include <mpv/render.h>
-#elif defined(BOREALIS_USE_D3D11)
-#include <mpv/render_d3d11.h>
-#elif defined(BOREALIS_USE_DEKO3D)
+#else
+#if defined(BOREALIS_USE_DEKO3D)
 #include <mpv/render_dk3d.h>
 #elif defined(BOREALIS_USE_GXM)
 #include <mpv/render.h>
 #include <mpv/render_gxm.h>
 #include <nanovg_gxm_utils.h>
 #else
+#if defined(BOREALIS_USE_D3D11)
+#include <mpv/render_d3d11.h>
+#endif
 #include <mpv/render_gl.h>
 #if defined(__PSV__) || defined(__PS4__)
 #include <GLES2/gl2.h>
@@ -26,8 +28,19 @@
 #include <glad/glad.h>
 #endif
 #endif
+#endif
 
 typedef std::unordered_map<std::string, std::string> MPVMap;
+
+enum class MPVTrackType { Unknown, Video, Audio, Subtitle };
+
+struct MPVTrackInfo {
+    int64_t id = 0;  // aid / sid
+    MPVTrackType type = MPVTrackType::Unknown;
+    int64_t ffIndex = -1;  // ffprobe stream index (= Jellyfin Stream.Index)
+    std::string lang;
+    std::string title;
+};
 
 // Render mpv frames from a brls::Ticking (before Application::frame()) instead
 // of a brls::sync task (after it). Other backends that draw mpv into a borealis
@@ -102,6 +115,8 @@ public:
 
     std::unordered_map<std::string, mpv_node> getNodeMap(const std::string &key);
 
+    std::vector<MPVTrackInfo> getTrackList();
+
     void togglePlay();
 
     void stop();
@@ -112,6 +127,8 @@ public:
 
     // 是否开启视频渲染
     void enableVO(bool value);
+
+    void setTlsVerify(bool value);
 
     /**
      * 强制设置视频比例
@@ -128,10 +145,6 @@ public:
     /// @brief 播放器内部事件
     /// @return
     MPVEvent *getEvent() { return &this->mpvCoreEvent; }
-
-    /// @brief 可以用于共享自定义事件
-    /// @return
-    MPVCustomEvent *getCustomEvent() { return &this->mpvCoreCustomEvent; }
 
     /// @brief 异步命令回调
     /// @return
@@ -160,7 +173,6 @@ public:
 
     // 低画质解码，剔除解码过程中的部分步骤，可以用来节省cpu
     inline static bool LOW_QUALITY = false;
-    inline static bool SUBS_FALLBACK = true;
 
     // mpv video-latency-hacks: only queue one frame and take frame durations
     // from the container fps. A wrong container fps (e.g. interlaced sources
@@ -234,13 +246,6 @@ private:
         {MPV_RENDER_PARAM_BLOCK_FOR_TARGET_TIME, &block_for_target_time},
         {MPV_RENDER_PARAM_INVALID, nullptr},
     };
-#elif defined(BOREALIS_USE_D3D11)
-    mpv_d3d11_fbo mpv_fbo;
-    mpv_render_param mpv_params[3] = {
-        {MPV_RENDER_PARAM_D3D11_FBO, &mpv_fbo},
-        {MPV_RENDER_PARAM_BLOCK_FOR_TARGET_TIME, &block_for_target_time},
-        {MPV_RENDER_PARAM_INVALID, nullptr},
-    };
 #elif defined(BOREALIS_USE_DEKO3D)
     DkFence doneFence{};
     DkFence readyFence{};
@@ -275,15 +280,26 @@ private:
         {MPV_RENDER_PARAM_INVALID, nullptr},
     };
 #else
+    mpv_render_param *mpv_params = nullptr;
+#if defined(BOREALIS_USE_D3D11)
+    mpv_d3d11_fbo d3d11_fbo;
+    mpv_render_param d3d11_params[3] = {
+        {MPV_RENDER_PARAM_D3D11_FBO, &d3d11_fbo},
+        {MPV_RENDER_PARAM_BLOCK_FOR_TARGET_TIME, &block_for_target_time},
+        {MPV_RENDER_PARAM_INVALID, nullptr},
+    };
+#endif
+#if defined(BOREALIS_USE_OPENGL)
     GLint default_framebuffer = 0;
-    mpv_opengl_fbo mpv_fbo;
+    mpv_opengl_fbo opengl_fbo{};
     int flip_y{1};
-    mpv_render_param mpv_params[4] = {
-        {MPV_RENDER_PARAM_OPENGL_FBO, &mpv_fbo},
+    mpv_render_param opengl_params[4] = {
+        {MPV_RENDER_PARAM_OPENGL_FBO, &opengl_fbo},
         {MPV_RENDER_PARAM_FLIP_Y, &flip_y},
         {MPV_RENDER_PARAM_BLOCK_FOR_TARGET_TIME, &block_for_target_time},
         {MPV_RENDER_PARAM_INVALID, nullptr},
     };
+#endif
 #endif
 #if defined(MPV_RENDER_TICKING)
     std::atomic<bool> render_pending{false};
@@ -292,8 +308,6 @@ private:
 
     // MPV 内部事件，传递内容为: 事件类型
     MPVEvent mpvCoreEvent;
-    // 自定义的事件，传递内容为: string类型的事件名与一个任意类型的指针
-    MPVCustomEvent mpvCoreCustomEvent;
     // 命令异步回调
     MPVCommandReply mpvCommandReply;
 

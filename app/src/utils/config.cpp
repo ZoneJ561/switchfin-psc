@@ -15,13 +15,10 @@ unsigned int _pthread_stack_default_user = 2 * 1024 * 1024;
 #elif defined(__PS4__)
 #include <orbis/SystemService.h>
 #include <orbis/Sysmodule.h>
-#include <arpa/inet.h>
 
 extern "C" {
 extern int ps4_mpv_use_precompiled_shaders;
 extern int ps4_mpv_dump_shaders;
-extern in_addr_t primary_dns;
-extern in_addr_t secondary_dns;
 }
 #elif defined(ANDROID)
 #include <SDL2/SDL_system.h>
@@ -53,9 +50,29 @@ constexpr uint32_t MINIMUM_WINDOW_HEIGHT = 360;
 
 std::unordered_map<AppConfig::Item, AppConfig::Option> AppConfig::settingMap = {
     {APP_THEME, {"app_theme", {"auto", "light", "dark"}}},
-    {APP_LANG, {"app_lang", {brls::LOCALE_AUTO, brls::LOCALE_EN_US, brls::LOCALE_ZH_HANS, brls::LOCALE_ZH_HANT,
-                                brls::LOCALE_JA, brls::LOCALE_Ko, brls::LOCALE_RU, brls::LOCALE_DE, brls::LOCALE_FR,
-                                brls::LOCALE_ES, brls::LOCALE_PT, "cs", "uk", "tr", "vi"}}},
+    {APP_LANG,
+        {
+            "app_lang",
+            {
+                brls::LOCALE_AUTO,
+                brls::LOCALE_EN_US,
+                brls::LOCALE_ZH_HANS,
+                brls::LOCALE_ZH_HANT,
+                brls::LOCALE_JA,
+                brls::LOCALE_Ko,
+                brls::LOCALE_RU,
+                brls::LOCALE_DE,
+                brls::LOCALE_FR,
+                brls::LOCALE_ES,
+                brls::LOCALE_PT,
+                brls::LOCALE_IT,
+                brls::LOCALE_PL,
+                "cs",
+                "uk",
+                "tr",
+                "vi",
+            },
+        }},
     {APP_UI_SCALE, {"app_ui_scale", {"544p", "720p", "900p", "1080p"}}},
     {AUDIO_CHANNELS, {"audio-channels", {"auto-safe", "stereo", "mono"}}},
     {KEYMAP, {"keymap", {"xbox", "ps", "keyboard"}}},
@@ -73,7 +90,6 @@ std::unordered_map<AppConfig::Item, AppConfig::Option> AppConfig::settingMap = {
     {MPV_RENDER, {"mpv_render"}},
     {PLAYER_BOTTOM_BAR, {"player_bottom_bar"}},
     {PLAYER_LOW_QUALITY, {"player_low_quality"}},
-    {PLAYER_SUBS_FALLBACK, {"player_subs_fallback"}},
     {PLAYER_INMEMORY_CACHE,
         {
             "player_inmemory_cache",
@@ -132,6 +148,7 @@ std::unordered_map<AppConfig::Item, AppConfig::Option> AppConfig::settingMap = {
         {"request_timeout", {"3000", "5000", "10000", "20000", "30000"}, {3000, 5000, 10000, 20000, 30000}}},
     {HTTP_PROXY_STATUS, {"http_proxy_status"}},
     {HTTP_PROXY, {"http_proxy"}},
+    {TLS_VERIFY, {"tls_verify"}},
 
     {DOWNLOAD_QUALITY, {"download_quality", {"Original", "1080p", "720p", "480p"}, {0, 1, 2, 3}}},
     {DOWNLOAD_PATH, {"download_path"}},
@@ -150,6 +167,9 @@ std::unordered_map<AppConfig::Item, AppConfig::Option> AppConfig::settingMap = {
     {KEY_VIDEO_SPEED, {"key_video_speed"}},
     {KEY_VIDEO_OSD, {"key_video_osd"}},
     {KEY_VIDEO_PAUSE, {"key_video_pause"}},
+    {KEY_PLAY_PAUSE, {"key_play_pause"}},
+    {KEY_PLAY_PREV, {"key_play_prev"}},
+    {KEY_PLAY_NEXT, {"key_play_next"}},
 };
 
 static std::string generateDeviceId() {
@@ -281,24 +301,25 @@ bool AppConfig::init() {
         uint32_t hWidth, hHeight;
         sscanf(wstate.c_str(), "%d,%ux%u,%dx%d", &monitor, &hWidth, &hHeight, &hXPos, &hYPos);
         if (hWidth > 0 && hHeight > 0) {
-            VideoContext::sizeH = hHeight;
-            VideoContext::sizeW = hWidth;
-            VideoContext::posX = (float)hXPos;
-            VideoContext::posY = (float)hYPos;
-            VideoContext::monitorIndex = monitor;
+            brls::VideoContext::sizeH = hHeight;
+            brls::VideoContext::sizeW = hWidth;
+            brls::VideoContext::posX = (float)hXPos;
+            brls::VideoContext::posY = (float)hYPos;
+            brls::VideoContext::monitorIndex = monitor;
         }
     }
     // 窗口将要关闭时, 保存窗口状态配置
     brls::Application::getExitEvent()->subscribe([this]() {
-        if (std::isnan(VideoContext::posX) || std::isnan(VideoContext::posY)) return;
-        if (VideoContext::FULLSCREEN) return;
+        if (std::isnan(brls::VideoContext::posX) || std::isnan(brls::VideoContext::posY)) return;
+        if (brls::VideoContext::FULLSCREEN) return;
         auto videoContext = brls::Application::getPlatform()->getVideoContext();
-        uint32_t width = VideoContext::sizeW;
-        uint32_t height = VideoContext::sizeH;
+        uint32_t width = brls::VideoContext::sizeW;
+        uint32_t height = brls::VideoContext::sizeH;
         if (width == 0) width = brls::Application::ORIGINAL_WINDOW_WIDTH;
         if (height == 0) height = brls::Application::ORIGINAL_WINDOW_HEIGHT;
-        this->setItem(AppConfig::WINDOW_STATE, fmt::format("{},{}x{},{}x{}", videoContext->getCurrentMonitorIndex(),
-                                                   width, height, (int)VideoContext::posX, (int)VideoContext::posY));
+        this->setItem(
+            AppConfig::WINDOW_STATE, fmt::format("{},{}x{},{}x{}", videoContext->getCurrentMonitorIndex(), width,
+                                         height, (int)brls::VideoContext::posX, (int)brls::VideoContext::posY));
         this->save();
     });
 #elif defined(__PSV__)
@@ -313,8 +334,6 @@ bool AppConfig::init() {
     }
 #elif defined(__PS4__)
     if (sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_NET) < 0) brls::Logger::error("cannot load net module");
-    primary_dns = inet_addr("223.5.5.5");
-    secondary_dns = inet_addr("1.1.1.1");
     ps4_mpv_use_precompiled_shaders = 1;
     ps4_mpv_dump_shaders = 0;
     // 在加载第一帧之后隐藏启动画面
@@ -341,12 +360,13 @@ bool AppConfig::init() {
     HTTP::TIMEOUT = this->getItem(REQUEST_TIMEOUT, 3000L);
     HTTP::PROXY_STATUS = this->getItem(HTTP_PROXY_STATUS, false);
     HTTP::PROXY = this->getItem(HTTP_PROXY, std::string("http://192.168.1.1:1080"));
+    HTTP::TLS_VERIFY = this->getItem(TLS_VERIFY, false);
 
     // 初始化是否全屏，必须在创建窗口前设置此值
 #ifdef __PSC__
-    VideoContext::FULLSCREEN = this->getItem(FULLSCREEN, true);
+    brls::VideoContext::FULLSCREEN = this->getItem(FULLSCREEN, true);
 #else
-    VideoContext::FULLSCREEN = this->getItem(FULLSCREEN, false);
+    brls::VideoContext::FULLSCREEN = this->getItem(FULLSCREEN, false);
 #endif
 
     // 初始化是否固定显示底部进度条
@@ -372,7 +392,6 @@ bool AppConfig::init() {
 #else
     MPVCore::LOW_QUALITY = this->getItem(PLAYER_LOW_QUALITY, false);
 #endif
-    MPVCore::SUBS_FALLBACK = this->getItem(PLAYER_SUBS_FALLBACK, true);
 
     // 初始化是否使用硬件加速
     MPVCore::VO = this->getItem(MPV_VO, MPVCore::VO);
@@ -418,7 +437,7 @@ bool AppConfig::init() {
     brls::Platform::APP_LOCALE_DEFAULT = this->getItem(APP_LANG, brls::LOCALE_AUTO);
 
     brls::Application::setFPSStatus(this->getItem(SHOW_FPS, false));
-    VideoContext::swapInterval = this->getItem(SWAP_INTERVAL, 1);
+    brls::VideoContext::swapInterval = this->getItem(SWAP_INTERVAL, 1);
 
     // 初始化 KeyBind
     KeyBind::setLast(this->getItem(KEY_LAST, std::string{"pgup"}));
@@ -435,6 +454,9 @@ bool AppConfig::init() {
     KeyBind::setRewind(this->getItem(KEY_REWIND, std::string{"["}));
     KeyBind::setVideoOsd(this->getItem(KEY_VIDEO_OSD, std::string{"o"}));
     KeyBind::setVideoPause(this->getItem(KEY_VIDEO_PAUSE, std::string{"space"}));
+    KeyBind::setPlayPause(this->getItem(KEY_PLAY_PAUSE, std::string{"play"}));
+    KeyBind::setPlayPrev(this->getItem(KEY_PLAY_PREV, std::string{"prev"}));
+    KeyBind::setPlayNext(this->getItem(KEY_PLAY_NEXT, std::string{"next"}));
 
     // 初始化一些在创建窗口之后才能初始化的内容
     brls::Application::getWindowCreationDoneEvent()->subscribe([this]() {
@@ -510,9 +532,10 @@ bool AppConfig::init() {
                 switch (state.key) {
 #ifndef __APPLE__
                 case brls::BRLS_KBD_KEY_F11:
-                    VideoContext::FULLSCREEN = !this->getItem(AppConfig::FULLSCREEN, VideoContext::FULLSCREEN);
-                    this->setItem(AppConfig::FULLSCREEN, VideoContext::FULLSCREEN);
-                    brls::Application::getPlatform()->getVideoContext()->fullScreen(VideoContext::FULLSCREEN);
+                    brls::VideoContext::FULLSCREEN =
+                        !this->getItem(AppConfig::FULLSCREEN, brls::VideoContext::FULLSCREEN);
+                    this->setItem(AppConfig::FULLSCREEN, brls::VideoContext::FULLSCREEN);
+                    brls::Application::getPlatform()->getVideoContext()->fullScreen(brls::VideoContext::FULLSCREEN);
                     break;
 #endif
                 default:;

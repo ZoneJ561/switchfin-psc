@@ -58,8 +58,6 @@
                     id="setting/video/inmemory" />
                 <brls:SelectorCell
                     id="setting/playback/audio_channels" />
-                <brls:BooleanCell
-                    id="setting/video/subs_fallback" />
             </brls:Box>
 
             <brls:Header
@@ -110,6 +108,8 @@
                     id="setting/network/threads" />
                 <brls:SelectorCell
                     id="setting/network/timeout" />
+                <brls:BooleanCell
+                    id="setting/network/tls" />
                 <brls:BooleanCell
                     id="setting/network/proxy_status" />
                 <brls:InputCell

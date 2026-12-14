@@ -3,6 +3,7 @@
 #include <string>
 #include <stdint.h>
 #include <borealis/core/event.hpp>
+#include <borealis/core/singleton.hpp>
 
 typedef enum MpvEventEnum {
     MPV_LOADED,
@@ -25,7 +26,7 @@ typedef enum MpvEventEnum {
 } MpvEventEnum;
 
 typedef brls::Event<MpvEventEnum> MPVEvent;
-typedef brls::Event<std::string, void *> MPVCustomEvent;
+typedef brls::Event<std::string, void*> MPVCustomEvent;
 typedef brls::Event<uint64_t, int64_t> MPVCommandReply;
 
 // 用于 VideoView 可以接收的自定义事件
@@ -33,5 +34,8 @@ const std::string VIDEO_CLOSE = "VIDEO_CLOSE";
 // 用于 PlayerView 可以接收的自定义事件
 const std::string QUALITY_CHANGE = "QUALITY_CHANGE";
 const std::string SYNC_STOP = "SYNC_STOP";
+const std::string TRACK_CHANGE = "TRACK_CHANGE";
 
 const std::string TRACK_START = "TRACK_START";
+
+using CustomEvent = brls::Singleton<MPVCustomEvent>;

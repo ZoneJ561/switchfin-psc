@@ -1,7 +1,9 @@
 #include "activity/player_view.hpp"
 #include "api/jellyfin.hpp"
+#include "utils/bandwidth.hpp"
 #include "utils/dialog.hpp"
 #include "utils/misc.hpp"
+#include "utils/event.hpp"
 #include "view/danmaku_core.hpp"
 #include "view/mpv_core.hpp"
 #include "view/player_setting.hpp"
@@ -30,8 +32,13 @@ PlayerView::PlayerView(const jellyfin::Item& item, const uint64_t seekTicks, con
 
     playSubscribeID = view->getPlayEvent()->subscribe([this](int index) { this->playIndex(index); });
 
+    chapterSelectSubscribeID = view->getChapterSelectEvent()->subscribe([this](int index) {
+        if (index < 0 || index >= (int)this->chapters.size()) return;
+        MPVCore::instance().seek(this->chapters[index].StartPositionTicks / jellyfin::PLAYTICKS);
+    });
+
     settingSubscribeID = view->getSettingEvent()->subscribe([this]() {
-        brls::View* setting = new PlayerSetting(&this->stream);
+        brls::View* setting = new PlayerSetting(&this->stream, this->playMethod);
         brls::Application::pushActivity(new brls::Activity(setting));
     });
 
@@ -53,22 +60,18 @@ PlayerView::PlayerView(const jellyfin::Item& item, const uint64_t seekTicks, con
             this->reportStop();
             break;
         case MpvEventEnum::MPV_LOADED: {
+            PlayerSetting::applyTrackSelection(
+                mpv.getTrackList(), &this->stream, this->playMethod != jellyfin::methodTranscode);
 #ifndef __PSC__
             auto& svr = AppConfig::instance().getUrl();
-            const char* flag = MPVCore::SUBS_FALLBACK ? "select" : "auto";
-            // 移除其他备用链接
+            // Apply internal tracks first so the queued sub-add "select" wins.
+            // Only tracks the server delivers as a URL need sub-add
             for (auto& s : this->stream.MediaStreams) {
-                if (s.Type == jellyfin::streamTypeSubtitle) {
-                    if (s.DeliveryUrl.size() > 0 && (s.IsExternal || this->playMethod == jellyfin::methodTranscode)) {
-                        std::string url = svr + s.DeliveryUrl;
-                        mpv.command("sub-add", url.c_str(), flag, s.DisplayTitle.c_str());
-                    }
-                }
+                if (s.Type != jellyfin::streamTypeSubtitle || s.DeliveryUrl.empty()) continue;
+                const char* flag = s.Index == this->stream.DefaultSubtitleStreamIndex ? "select" : "auto";
+                mpv.command("sub-add", (svr + s.DeliveryUrl).c_str(), flag, s.DisplayTitle.c_str());
             }
 #endif
-            if (PlayerSetting::selectedSubtitle > 0 && this->playMethod == jellyfin::methodDirectPlay) {
-                mpv.setInt("sid", PlayerSetting::selectedSubtitle);
-            }
             if (DanmakuCore::PLUGIN_ACTIVE && !this->stream.IsInfiniteStream) {
                 this->requestDanmaku();
             }
@@ -81,9 +84,11 @@ PlayerView::PlayerView(const jellyfin::Item& item, const uint64_t seekTicks, con
         }
     });
     // 自定义的mpv事件
-    customEventSubscribeID = mpv.getCustomEvent()->subscribe([this](const std::string& event, void* data) {
+    customEventSubscribeID = CustomEvent::instance().subscribe([this](const std::string& event, void* data) {
         if (event == QUALITY_CHANGE) {
             this->playMedia(MPVCore::instance().playback_time * jellyfin::PLAYTICKS);
+        } else if (event == TRACK_CHANGE) {
+            this->reportPlay();
         } else if (event == SYNC_STOP) {
             VideoView::close();
         } else if (event == "PreviousTrack") {
@@ -94,7 +99,7 @@ PlayerView::PlayerView(const jellyfin::Item& item, const uint64_t seekTicks, con
     });
 
     if (item.Type != jellyfin::mediaTypeTvChannel) {
-        this->sourceId = sourceId.empty() ? item.Id : sourceId;
+        this->requestedSourceId = sourceId.empty() ? item.Id : sourceId;
     }
 
     this->setChapters(item.Chapters, item.RunTimeTicks);
@@ -102,27 +107,27 @@ PlayerView::PlayerView(const jellyfin::Item& item, const uint64_t seekTicks, con
 
     // Report stop when application exit
     this->exitSubscribeID = brls::Application::getExitEvent()->subscribe([this]() {
-        if (!MPVCore::instance().isStopped()) this->reportStop();
+        if (!MPVCore::instance().isStopped() || !this->liveStreamId.empty()) this->reportStop();
     });
 }
 
 PlayerView::~PlayerView() {
     auto& mpv = MPVCore::instance();
     mpv.getEvent()->unsubscribe(eventSubscribeID);
-    mpv.getCustomEvent()->unsubscribe(customEventSubscribeID);
+    CustomEvent::instance().unsubscribe(customEventSubscribeID);
     view->getPlayEvent()->unsubscribe(playSubscribeID);
     view->getSettingEvent()->unsubscribe(settingSubscribeID);
+    view->getChapterSelectEvent()->unsubscribe(chapterSelectSubscribeID);
 
-    brls::sync([&mpv]() { mpv.getCustomEvent()->fire(VIDEO_CLOSE, nullptr); });
+    brls::sync([]() { CustomEvent::instance().fire(VIDEO_CLOSE, nullptr); });
 
     if (DanmakuCore::PLUGIN_ACTIVE) {
         DanmakuCore::instance().reset();
     }
 
-    PlayerSetting::selectedSubtitle = 0;
-    PlayerSetting::selectedAudio = 0;
+    PlayerSetting::resetTrackSelection();
 
-    if (!mpv.isStopped()) this->reportStop();
+    if (!mpv.isStopped() || !this->liveStreamId.empty()) this->reportStop();
     brls::Application::getExitEvent()->unsubscribe(this->exitSubscribeID);
     brls::Logger::debug("trying delete PlayerView...");
 }
@@ -159,7 +164,14 @@ void PlayerView::setSeries(const std::string& seriesId) {
 void PlayerView::setTitie(const std::string& title) { this->view->setTitie(title); }
 
 void PlayerView::setChapters(const std::vector<jellyfin::MediaChapter>& chaps, uint64_t duration) {
-    this->view->setChapters(chaps, duration);
+    this->chapters = chaps;
+    std::vector<ChapterMark> marks;
+    marks.reserve(chaps.size());
+    for (auto& c : chaps) {
+        float position = duration > 0 ? float(c.StartPositionTicks) / float(duration) : 0.f;
+        marks.push_back({c.Name, position});
+    }
+    this->view->setChapters(marks);
 }
 
 bool PlayerView::playIndex(int index) {
@@ -168,13 +180,29 @@ bool PlayerView::playIndex(int index) {
     }
     MPVCore::instance().reset();
 
-    auto item = this->episodes.at(index);
+    auto& item = this->episodes.at(index);
     this->itemId = item.Id;
-    this->sourceId = item.Id;
+    this->requestedSourceId.clear();
     this->setChapters(item.Chapters, item.RunTimeTicks);
     this->playMedia(0);
     view->setTitie(fmt::format("S{}E{} - {}", item.ParentIndexNumber, item.IndexNumber, item.Name));
     return true;
+}
+
+static std::string staticStreamUrl(
+    const std::string& itemId, const jellyfin::Source& src, const std::string& playSessionId) {
+    std::string query = HTTP::encode_form({
+        {"static", "true"},
+        {"liveStreamId", src.LiveStreamId},
+        {"mediaSourceId", src.Id},
+        {"playSessionId", playSessionId},
+        {"tag", src.ETag},
+    });
+
+    if (!src.IsInfiniteStream && !src.Container.empty()) {
+        return fmt::format("/Videos/{}/stream.{}?{}", itemId, src.Container, query);
+    }
+    return fmt::format(fmt::runtime(jellyfin::apiStream), itemId, query);
 }
 
 void PlayerView::playMedia(const uint64_t seekTicks) {
@@ -185,11 +213,10 @@ void PlayerView::playMedia(const uint64_t seekTicks) {
     else if (MPVCore::VIDEO_QUALITY >= 6000000) maxAllowedHeight = 1080;
 #elif defined(__PS4__)
     int maxAllowedHeight = 1080;
-#else
-#if defined(__PSV__)
-    // The Vita can't decode above 720p, and its screen is 960x544.
-    int maxAllowedHeight = 720;
-    int maxAllowedWidth = 1280;
+#elif defined(__PSV__)
+    // Like other platforms use the window size: by default don't ask for
+    // more than the 960x544 screen can show (less to stream and decode).
+    int maxAllowedHeight = 544;
 #else
     int maxAllowedHeight = brls::Application::windowHeight;
 #endif
@@ -198,32 +225,25 @@ void PlayerView::playMedia(const uint64_t seekTicks) {
         maxAllowedHeight = 360;
     } else if (MPVCore::VIDEO_QUALITY <= 720000) {
         maxAllowedHeight = 480;
-#if defined(__PSV__)
-    } else if (MPVCore::VIDEO_QUALITY <= 3000000) {
-        // Screen size: no extra pixels to decode or downscale every frame.
-        maxAllowedHeight = 544;
-        maxAllowedWidth = 960;
-#endif
     } else if (MPVCore::VIDEO_QUALITY <= 4000000) {
         maxAllowedHeight = 720;
+#ifndef __PSV__
     } else if (MPVCore::VIDEO_QUALITY <= 8000000) {
         maxAllowedHeight = 1080;
     } else if (MPVCore::VIDEO_QUALITY <= 15000000) {
         maxAllowedHeight = 1440;
     } else if (MPVCore::VIDEO_QUALITY <= 120000000) {
         maxAllowedHeight = 2160;
+#endif
     }
-#if defined(__PSV__)
-    if (maxAllowedHeight > 720) maxAllowedHeight = 720;
-    if (maxAllowedWidth > maxAllowedHeight * 16 / 9) maxAllowedWidth = maxAllowedHeight * 16 / 9;
-#endif
-#endif
+    int64_t autoBitrate = Bandwidth::instance().cached();
+
     nlohmann::json conditions = {
 #if defined(__PSV__)
         {
             {"Condition", "EqualsAny"},
             {"Property", "VideoProfile"},
-            {"Value", "high|main|baseline"},
+            {"Value", "baseline|constrained baseline|main|high"},
             {"IsRequired", false},
         },
         {
@@ -234,8 +254,21 @@ void PlayerView::playMedia(const uint64_t seekTicks) {
         },
         {
             {"Condition", "LessThanEqual"},
+            {"Property", "VideoBitDepth"},
+            {"Value", 8},
+            {"IsRequired", false},
+        },
+        {
+            {"Condition", "LessThanEqual"},
             {"Property", "Width"},
-            {"Value", maxAllowedWidth},
+            {"Value", (maxAllowedHeight * 16 / 9) & ~15},
+            {"IsRequired", false},
+        },
+#elif defined(__SWITCH__)
+        {
+            {"Condition", "EqualsAny"},
+            {"Property", "VideoRangeType"},
+            {"Value", "SDR"},
             {"IsRequired", false},
         },
 #endif
@@ -248,7 +281,7 @@ void PlayerView::playMedia(const uint64_t seekTicks) {
     };
 
     nlohmann::json profile = {
-        {"MaxStreamingBitrate", (MPVCore::VIDEO_QUALITY <= 0) ? 120000000 : MPVCore::VIDEO_QUALITY},
+        {"MaxStreamingBitrate", MPVCore::VIDEO_QUALITY > 0 ? MPVCore::VIDEO_QUALITY : autoBitrate},
         {
             "DirectPlayProfiles",
             {
@@ -292,7 +325,7 @@ void PlayerView::playMedia(const uint64_t seekTicks) {
                     {"VideoCodec", "h264"},
                     {"AudioCodec", "aac,mp3"},
 #else
-                    {"VideoCodec", MPVCore::VIDEO_CODEC + ",mpeg4,mpeg2video"},
+                    {"VideoCodec", MPVCore::VIDEO_CODEC},
                     {"AudioCodec", "aac,mp3,ac3,opus,vorbis"},
 #endif
                     {"Protocol", "hls"},
@@ -338,20 +371,26 @@ void PlayerView::playMedia(const uint64_t seekTicks) {
 
     nlohmann::json param = {
         {"UserId", AppConfig::instance().getUserId()},
-        {"MediaSourceId", this->sourceId},
 #if defined(__PSV__) || defined(__PSC__)
-        {"AlwaysBurnInSubtitleWhenTranscoding", PlayerSetting::selectedSubtitle > 0},
+        {"AlwaysBurnInSubtitleWhenTranscoding", PlayerSetting::hasSubtitleStream()},
 #endif
 #ifdef __PSC__
         {"AllowAudioStreamCopy", false},
 #else
         {"AllowAudioStreamCopy", true},
 #endif
+        {"AutoOpenLiveStream", true},
+        {"EnableDirectPlay", true},
+        {"EnableDirectStream", true},
         {"DeviceProfile", profile},
     };
 
-    if (PlayerSetting::selectedAudio > 0) param.push_back({"AudioStreamIndex", PlayerSetting::selectedAudio});
-    if (PlayerSetting::selectedSubtitle > 0) param.push_back({"SubtitleStreamIndex", PlayerSetting::selectedSubtitle});
+    if (auto audio = PlayerSetting::audioIndex()) param["AudioStreamIndex"] = *audio;
+    if (auto subtitle = PlayerSetting::subtitleIndex()) param["SubtitleStreamIndex"] = *subtitle;
+    if (!this->requestedSourceId.empty()) param["MediaSourceId"] = this->requestedSourceId;
+    else if (!this->liveStreamId.empty()) param["MediaSourceId"] = this->stream.Id;
+    // Reuse the already opened tuner when playback is restarted (e.g. quality change)
+    if (!this->liveStreamId.empty()) param["LiveStreamId"] = this->liveStreamId;
 
     ASYNC_RETAIN
     jellyfin::postJSON(
@@ -385,53 +424,43 @@ void PlayerView::playMedia(const uint64_t seekTicks) {
                 }
 #endif
                 ssextra << fmt::format("network-timeout={}", HTTP::TIMEOUT / 100);
-                if (seekTicks > 0) ssextra << ",start=" << misc::sec2Time(seekTicks / jellyfin::PLAYTICKS);
-                if (item.IsInfiniteStream) view->hideVideoProgressSlider();
+                if (item.IsInfiniteStream)
+                    view->hideVideoProgressSlider();
+                else if (seekTicks > 0)
+                    ssextra << ",start=" << misc::sec2Time(seekTicks / jellyfin::PLAYTICKS);
 
-                if (item.IsRemote && MPVCore::FORCE_DIRECTPLAY) {
-                    mpv.setUrl(item.Path, ssextra.str());
-                    this->stream = std::move(item);
-                    return;
-                }
 
                 if (HTTP::PROXY_STATUS) ssextra << ",http-proxy=\"" << HTTP::PROXY << "\"";
 
+                // PSC requires a bounded server rendition for reliable software decoding.
+                std::string url, method;
+                if (!item.LiveStreamId.empty() && item.IsInfiniteStream) {
+                    method = jellyfin::methodDirectPlay;
 #ifdef __PSC__
-                // Prefer a server-side H.264/AAC rendition at the requested
-                // bitrate. Direct play can otherwise fetch the original file
-                // even when the user selected 480p.
-                if (!MPVCore::FORCE_DIRECTPLAY && item.SupportsTranscoding && !item.TranscodingUrl.empty()) {
-                    brls::Logger::info("PSC playback: server transcode, requested {} bps, subtitle index {}",
-                        MPVCore::VIDEO_QUALITY, PlayerSetting::selectedSubtitle);
-                    this->playMethod = jellyfin::methodTranscode;
-                    mpv.setUrl(svr + item.TranscodingUrl, ssextra.str());
-                    this->stream = std::move(item);
-                    return;
-                }
+                } else if (!MPVCore::FORCE_DIRECTPLAY && item.SupportsTranscoding && !item.TranscodingUrl.empty()) {
+                    url = svr + item.TranscodingUrl;
+                    method = jellyfin::methodTranscode;
 #endif
-                if (item.SupportsDirectPlay || MPVCore::FORCE_DIRECTPLAY) {
-#ifdef __PSC__
-                    brls::Logger::warning("PSC playback: falling back to direct play, source {} bps", item.Bitrate);
-#endif
-                    std::string url = fmt::format(fmt::runtime(jellyfin::apiStream), this->itemId,
-                        HTTP::encode_form({
-                            {"static", "true"},
-                            {"mediaSourceId", item.Id},
-                            {"playSessionId", r.PlaySessionId},
-                            {"tag", item.ETag},
-                        }));
-                    this->playMethod = jellyfin::methodDirectPlay;
-                    mpv.setUrl(svr + url, ssextra.str());
-                    this->stream = std::move(item);
-                    return;
+                } else if (item.SupportsDirectPlay || MPVCore::FORCE_DIRECTPLAY) {
+                    method = jellyfin::methodDirectPlay;
+                } else if (item.SupportsDirectStream) {
+                    method = jellyfin::methodDirectStream;
+                } else if (item.SupportsTranscoding) {
+                    url = svr + item.TranscodingUrl;
+                    method = jellyfin::methodTranscode;
+                } else {
+                    continue;
                 }
 
-                if (item.SupportsTranscoding) {
-                    this->playMethod = jellyfin::methodTranscode;
-                    mpv.setUrl(svr + item.TranscodingUrl, ssextra.str());
-                    this->stream = std::move(item);
-                    return;
-                }
+                if (!item.LiveStreamId.empty()) this->liveStreamId = item.LiveStreamId;
+                // DirectPlay and DirectStream share the static stream; only the reported method differs
+                if (url.empty()) url = svr + staticStreamUrl(this->itemId, item, r.PlaySessionId);
+                brls::Logger::debug("PlaybackInfo {} {}", method, nlohmann::json(item).dump());
+
+                this->playMethod = std::move(method);
+                this->stream = std::move(item);
+                mpv.setUrl(url, ssextra.str());
+                return;
             }
 
             VideoView::close();
@@ -445,45 +474,53 @@ void PlayerView::playMedia(const uint64_t seekTicks) {
 
 void PlayerView::reportStart() {
     uint64_t ticks = MPVCore::instance().playback_time * jellyfin::PLAYTICKS;
-    jellyfin::postJSON(
-        {
-            {"ItemId", this->itemId},
-            {"PlayMethod", this->playMethod},
-            {"PlaySessionId", this->playSessionId},
-            {"PositionTicks", ticks},
-            {"MediaSourceId", this->stream.Id},
-            {"MaxStreamingBitrate", MPVCore::VIDEO_QUALITY},
-        },
-        [](...) {}, nullptr, jellyfin::apiPlayStart);
+    nlohmann::json param = {
+        {"ItemId", this->itemId},
+        {"PlayMethod", this->playMethod},
+        {"PlaySessionId", this->playSessionId},
+        {"PositionTicks", ticks},
+        {"MediaSourceId", this->stream.Id},
+        {"MaxStreamingBitrate", MPVCore::VIDEO_QUALITY},
+    };
+    if (!this->liveStreamId.empty()) param["LiveStreamId"] = this->liveStreamId;
+
+    jellyfin::postJSON(param, [](...) {}, nullptr, jellyfin::apiPlayStart);
 }
 
 void PlayerView::reportStop() {
     uint64_t ticks = MPVCore::instance().playback_time * jellyfin::PLAYTICKS;
-    jellyfin::postJSON(
-        {
-            {"ItemId", this->itemId},
-            {"PlayMethod", this->playMethod},
-            {"PlaySessionId", this->playSessionId},
-            {"PositionTicks", ticks},
-        },
-        [](...) {}, nullptr, jellyfin::apiPlayStop);
+    nlohmann::json param = {
+        {"ItemId", this->itemId},
+        {"PlayMethod", this->playMethod},
+        {"PlaySessionId", this->playSessionId},
+        {"PositionTicks", ticks},
+        {"MediaSourceId", this->stream.Id},
+    };
+    if (!this->liveStreamId.empty()) param["LiveStreamId"] = this->liveStreamId;
+
+    jellyfin::postJSON(param, [](...) {}, nullptr, jellyfin::apiPlayStop);
 
     brls::Logger::debug("PlayerView reportStop {}", this->playSessionId);
     this->playSessionId.clear();
+    this->liveStreamId.clear();
 }
 
 void PlayerView::reportPlay(bool isPaused) {
-    uint64_t ticks = MPVCore::instance().video_progress * jellyfin::PLAYTICKS;
-    jellyfin::postJSON(
-        {
-            {"ItemId", this->itemId},
-            {"PlayMethod", this->playMethod},
-            {"PlaySessionId", this->playSessionId},
-            {"MediaSourceId", this->stream.Id},
-            {"IsPaused", isPaused},
-            {"PositionTicks", ticks},
-        },
-        [](...) {}, nullptr, jellyfin::apiPlaying);
+    // video_progress only advances on whole seconds and could move the position backwards
+    uint64_t ticks = MPVCore::instance().playback_time * jellyfin::PLAYTICKS;
+    nlohmann::json param = {
+        {"ItemId", this->itemId},
+        {"PlayMethod", this->playMethod},
+        {"PlaySessionId", this->playSessionId},
+        {"MediaSourceId", this->stream.Id},
+        {"IsPaused", isPaused},
+        {"PositionTicks", ticks},
+    };
+    if (!this->liveStreamId.empty()) param["LiveStreamId"] = this->liveStreamId;
+    if (auto audio = PlayerSetting::audioIndex()) param["AudioStreamIndex"] = *audio;
+    if (auto subtitle = PlayerSetting::subtitleIndex()) param["SubtitleStreamIndex"] = *subtitle;
+
+    jellyfin::postJSON(param, [](...) {}, nullptr, jellyfin::apiPlaying);
 }
 
 /// 获取视频弹幕
@@ -548,36 +585,35 @@ void PlayerView::requestDanmaku() {
 bool PlayerView::toggleQuality() {
 #ifdef __PSC__
     std::vector<std::string> options = {
-        "1080p high (8 Mbps)", "1080p (6 Mbps)",
-        "720p high (5 Mbps)", "720p (4 Mbps)", "720p (2.5 Mbps)",
-        "480p (1.5 Mbps)", "360p (750 Kbps)"};
+        "1080p high (8 Mbps)", "1080p (6 Mbps)", "720p high (5 Mbps)",
+        "720p (4 Mbps)", "720p (2.5 Mbps)", "480p (1.5 Mbps)", "360p (750 Kbps)"};
     std::vector<int64_t> values = {8000000, 6000000, 5000000, 4000000, 2500000, 1500000, 750000};
 #else
-    static std::set<std::string> codecs = {"hevc", "av1", "vp9"};
-    std::vector<std::string> options = {"main/player/auto"_i18n};
-    std::vector<int64_t> values = {0};
+    int64_t measured = Bandwidth::instance().cached();
+    auto& streams = this->stream.MediaStreams;
+    auto efficient = [](const auto& s) {
+        static const std::set<std::string> codecs = {"hevc", "av1", "vp9"};
+        return s.Type == "Video" && codecs.count(s.Codec) > 0;
+    };
     int64_t videoBitRate = this->stream.Bitrate;
-    if (videoBitRate <= 20000000) {
-        for (const auto& stream : this->stream.MediaStreams) {
-            if (stream.Type == "Video" && codecs.count(stream.Codec) > 0) {
-                videoBitRate = round(videoBitRate * 1.5);
-                break;
-            }
-        }
+    if (videoBitRate <= 20000000 && std::any_of(streams.begin(), streams.end(), efficient)) {
+        videoBitRate = round(videoBitRate * 1.5);
     }
-
-    if (videoBitRate >= 15000000) options.push_back("20 Mbps"), values.push_back(20000000);
-    if (videoBitRate >= 10000000) options.push_back("15 Mbps"), values.push_back(15000000);
-    if (videoBitRate >= 8000000) options.push_back("10 Mbps"), values.push_back(10000000);
-    if (videoBitRate >= 6000000) options.push_back("8 Mbps"), values.push_back(8000000);
-    if (videoBitRate >= 4000000) options.push_back("6 Mbps"), values.push_back(6000000);
-    if (videoBitRate >= 3000000) options.push_back("4 Mbps"), values.push_back(4000000);
-    if (videoBitRate >= 1500000) options.push_back("3 Mbps"), values.push_back(3000000);
-    if (videoBitRate >= 720000) options.push_back("1.5 Mbps"), values.push_back(1500000);
-    options.push_back("720 kbps"), values.push_back(720000);
-    options.push_back("420 kbps"), values.push_back(420000);
+    std::vector<int64_t> values = {0};
+    std::vector<std::string> options = {fmt::format("{} ({:.1f} Mbps)", "main/player/auto"_i18n, measured / 1e6)};
+    static constexpr std::pair<const char*, int64_t> steps[] = {
+#ifndef __PSV__
+        {"20 Mbps", 20000000}, {"15 Mbps", 15000000}, {"10 Mbps", 10000000},
+        {"8 Mbps", 8000000}, {"6 Mbps", 6000000},
 #endif
-
+        {"4 Mbps", 4000000}, {"3 Mbps", 3000000}, {"1.5 Mbps", 1500000},
+        {"720 kbps", 720000}, {"420 kbps", 420000},
+    };
+    for (auto [label, bitrate] : steps) {
+        if (bitrate > videoBitRate && bitrate > 720000) continue;
+        options.push_back(label), values.push_back(bitrate);
+    }
+#endif
     auto it = std::find(values.begin(), values.end(), MPVCore::VIDEO_QUALITY);
     if (it == values.end()) it = values.begin();
 
@@ -585,7 +621,9 @@ bool PlayerView::toggleQuality() {
         "main/player/quality"_i18n, options,
         [values](int selected) {
             MPVCore::VIDEO_QUALITY = values[selected];
-            MPVCore::instance().getCustomEvent()->fire(QUALITY_CHANGE, nullptr);
+            // picking Auto measures the bandwidth again before the stream restarts
+            if (MPVCore::VIDEO_QUALITY <= 0) Bandwidth::instance().reset();
+            CustomEvent::instance().fire(QUALITY_CHANGE, nullptr);
             return true;
         },
         std::distance(values.begin(), it));
